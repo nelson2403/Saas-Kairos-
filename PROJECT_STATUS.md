@@ -39,7 +39,7 @@ Uma fase só é **Concluída** quando o critério de aceite é atendido no ambie
 | Revisão da Política de Privacidade (`/privacidade`) pela proprietária | Publicação da loja | Kairós |
 | Aparelho Android e iPhone para teste de instalação | Pendência da Fase 1 | Kairós |
 | ~~Migration da Equipe~~ | — | aplicada em 01/12 |
-| Aplicar `20261210000100_categories_and_aroma.sql` no SQL Editor | Categorias de matérias-primas e aroma | dev |
+| ~~Migration de categorias de matérias-primas e aroma~~ | — | aplicada em 10/12 |
 | Transferir a propriedade do sistema para o responsável da Kairós (hoje o proprietário é a conta do desenvolvedor) | Entrega | Kairós / dev — Equipe → Tornar proprietário |
 
 ## Fase 1 — Fundação + PWA
