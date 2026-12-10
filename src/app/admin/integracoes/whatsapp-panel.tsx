@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, LogOut, QrCode, RefreshCw, RotateCcw, Save, Send, Server, Trash2 } from "lucide-react";
+import { CheckCircle2, Loader2, QrCode, RefreshCw, RotateCcw, Save, Send, Server, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, Input, Textarea } from "@/components/ui/input";
 import { DEFAULT_ORDER_TEMPLATE } from "@/modules/whatsapp/domain";
@@ -75,7 +75,7 @@ export function ServerForm({ disabled }: { disabled: boolean }) {
   );
 }
 
-/** Conexão do celular: QR Code (só em memória), status, desconectar. */
+/** Conexão do celular: liga/desliga, QR Code (só em memória), status. */
 export function WhatsappConnection({
   status,
   lastError,
@@ -93,9 +93,12 @@ export function WhatsappConnection({
   const [feedback, setFeedback] = useState<Feedback>(null);
   const polls = useRef(0);
 
+  const connected = status === "connected";
+  const showingQr = qr !== null && !connected;
+  const on = connected || showingQr;
+
   // Enquanto o QR está na tela: confere a cada 4 s se o celular conectou e
   // renova a imagem a cada ~16 s (o QR da Z-API expira rápido). Para após ~2 min.
-  const showingQr = qr !== null;
   useEffect(() => {
     if (!showingQr) return;
     polls.current = 0;
@@ -104,11 +107,11 @@ export function WhatsappConnection({
       const r = await refreshStatusAction();
       if (r.ok && r.data.status === "connected") {
         setQr(null);
-        setFeedback({ ok: true, text: "WhatsApp conectado!" });
+        setFeedback({ ok: true, text: "WhatsApp conectado! O envio automático está ligado." });
         router.refresh();
       } else if (polls.current >= 30) {
         setQr(null);
-        setFeedback({ ok: false, text: "O QR Code expirou. Clique em conectar para gerar outro." });
+        setFeedback({ ok: false, text: "O QR Code expirou sem leitura. Ligue de novo para gerar outro." });
       } else if (polls.current % 4 === 0) {
         const next = await connectAction();
         if (next.ok && !next.data.connected && next.data.qr) setQr({ image: next.data.qr, code: null });
@@ -116,6 +119,28 @@ export function WhatsappConnection({
     }, 4000);
     return () => clearInterval(timer);
   }, [showingQr, router]);
+
+  function turnOn() {
+    setFeedback(null);
+    start(async () => {
+      const r = await connectAction();
+      if (!r.ok) return setFeedback({ ok: false, text: r.error ?? "Não foi possível gerar o QR Code." });
+      if (r.data.connected) {
+        setFeedback({ ok: true, text: "Este número já está conectado." });
+        router.refresh();
+      } else setQr({ image: r.data.qr, code: r.data.pairingCode });
+    });
+  }
+
+  function turnOff() {
+    if (showingQr) {
+      setQr(null);
+      setFeedback(null);
+      return;
+    }
+    if (!window.confirm("Desligar a integração? O celular da loja é desconectado e as mensagens automáticas param. Para religar, será preciso ler o QR Code de novo.")) return;
+    run(disconnectAction);
+  }
 
   function run(fn: () => Promise<{ ok: boolean; message?: string; error?: string }>) {
     setFeedback(null);
@@ -127,83 +152,97 @@ export function WhatsappConnection({
   }
 
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Z-API Omni · canal <span className="text-foreground">{instanceId.slice(0, 6)}…</span>
-        {lastCheckedAt && ` · conferido em ${new Date(lastCheckedAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`}
-      </p>
-      {lastError && status !== "connected" && <p className="text-sm text-danger">Último erro: {lastError}</p>}
-
-      {qr && (
-        <div className="flex flex-col items-center gap-3 rounded-md border border-border p-4 text-center">
-          {qr.image ? (
-            // QR Code vem do servidor como data URL; não é gravado em lugar nenhum
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={qr.image} alt="QR Code para conectar o WhatsApp" className="size-64" />
+    <div className="grid gap-6 md:grid-cols-[auto_1fr]">
+      <div className="flex size-72 flex-col items-center justify-center gap-3 rounded-md border border-border bg-background p-4 text-center">
+        {connected ? (
+          <>
+            <CheckCircle2 className="size-14 text-success" aria-hidden />
+            <p className="text-sm font-medium">WhatsApp conectado</p>
+            <p className="text-xs text-muted-foreground">O celular da loja está ligado ao Kairós. Não é preciso ler o QR Code.</p>
+          </>
+        ) : showingQr ? (
+          qr.image ? (
+            <>
+              {/* QR Code vem do servidor como data URL; não é gravado em lugar nenhum */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={qr.image} alt="QR Code para conectar o WhatsApp" className="size-56" />
+              <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="size-3 animate-spin" aria-hidden /> Aguardando a leitura…
+              </p>
+            </>
           ) : (
-            <p className="text-sm">A Z-API ainda não devolveu o QR Code. Aguarde alguns segundos.</p>
-          )}
-          {qr.code && (
-            <p className="text-sm">
-              Ou use o código de pareamento: <strong className="font-mono tracking-widest">{qr.code}</strong>
-            </p>
-          )}
-          <p className="max-w-sm text-sm text-muted-foreground">
-            No celular da loja: WhatsApp → Configurações → Dispositivos conectados → Conectar dispositivo, e aponte para o código.
-          </p>
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Loader2 className="size-3 animate-spin" aria-hidden /> Aguardando a leitura…
-          </p>
-        </div>
-      )}
-
-      <div className="flex flex-wrap gap-2">
-        {status !== "connected" && (
-          <Button
-            type="button"
-            disabled={pending}
-            onClick={() => {
-              setFeedback(null);
-              start(async () => {
-                const r = await connectAction();
-                if (!r.ok) return setFeedback({ ok: false, text: r.error ?? "Não foi possível gerar o QR Code." });
-                if (r.data.connected) {
-                  setFeedback({ ok: true, text: "Este número já está conectado." });
-                  router.refresh();
-                } else setQr({ image: r.data.qr, code: r.data.pairingCode });
-              });
-            }}
-          >
-            {pending ? <Loader2 className="animate-spin" aria-hidden /> : <QrCode aria-hidden />}
-            Conectar com QR Code
-          </Button>
+            <>
+              <Loader2 className="size-8 animate-spin text-muted-foreground" aria-hidden />
+              <p className="text-sm">Gerando o QR Code…</p>
+            </>
+          )
+        ) : (
+          <>
+            <QrCode className="size-14 text-muted-foreground" aria-hidden />
+            <p className="text-sm font-medium">Integração desligada</p>
+            <p className="text-xs text-muted-foreground">Ligue a integração para gerar o QR Code e conectar o celular da loja.</p>
+          </>
         )}
-        <Button type="button" variant="outline" disabled={pending} onClick={() => run(async () => {
-          const r = await refreshStatusAction();
-          return r.ok ? { ok: true, message: r.data.status === "connected" ? "Conectado." : "Não está conectado." } : r;
-        })}>
-          <RefreshCw aria-hidden /> Verificar conexão
-        </Button>
-        {status === "connected" && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={pending}
-            onClick={() => window.confirm("Desconectar o WhatsApp da loja? As mensagens param até conectar de novo.") && run(disconnectAction)}
-          >
-            <LogOut aria-hidden /> Desconectar
-          </Button>
-        )}
-        <Button
-          type="button"
-          variant="ghost"
-          disabled={pending}
-          onClick={() => window.confirm("Remover a conta da Z-API e apagar as credenciais guardadas?") && run(removeServerAction)}
-        >
-          <Trash2 aria-hidden /> Remover conta
-        </Button>
       </div>
-      <FeedbackLine feedback={feedback} />
+
+      <div className="space-y-4">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={on}
+            aria-label="Integração do WhatsApp"
+            disabled={pending}
+            onClick={() => (on ? turnOff() : turnOn())}
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-60 ${on ? "bg-success" : "bg-muted-foreground/30"}`}
+          >
+            <span className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${on ? "translate-x-6" : "translate-x-1"}`} />
+          </button>
+          <span className="text-sm font-medium">
+            {pending ? "Aguarde…" : connected ? "Integração ligada" : showingQr ? "Ligando: leia o QR Code" : "Integração desligada"}
+          </span>
+        </div>
+
+        {showingQr && (
+          <p className="text-sm text-muted-foreground">
+            No celular da loja: WhatsApp → Configurações → Dispositivos conectados → Conectar dispositivo, e aponte para o código.
+            {qr.code && (
+              <>
+                {" "}Ou use o código de pareamento: <strong className="font-mono tracking-widest">{qr.code}</strong>
+              </>
+            )}
+          </p>
+        )}
+        {!on && !pending && (
+          <p className="text-sm text-muted-foreground">
+            Desligada, nada sai sozinho: use os botões de envio manual no pedido e na promoção.
+          </p>
+        )}
+
+        <p className="text-sm text-muted-foreground">
+          Z-API Omni · canal <span className="text-foreground">{instanceId.slice(0, 6)}…</span>
+          {lastCheckedAt && ` · conferido em ${new Date(lastCheckedAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`}
+        </p>
+        {lastError && !connected && <p className="text-sm text-danger">Último erro: {lastError}</p>}
+
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" disabled={pending} onClick={() => run(async () => {
+            const r = await refreshStatusAction();
+            return r.ok ? { ok: true, message: r.data.status === "connected" ? "Conectado." : "Não está conectado." } : r;
+          })}>
+            <RefreshCw aria-hidden /> Verificar conexão
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={pending}
+            onClick={() => window.confirm("Remover a conta da Z-API e apagar as credenciais guardadas?") && run(removeServerAction)}
+          >
+            <Trash2 aria-hidden /> Remover conta
+          </Button>
+        </div>
+        <FeedbackLine feedback={feedback} />
+      </div>
     </div>
   );
 }
@@ -243,11 +282,11 @@ export function Preferences({ settings }: { settings: WhatsappSettings }) {
       <fieldset disabled={pending} className="space-y-3">
         <label className="flex items-center gap-3 text-sm">
           <input type="checkbox" name="order_message_enabled" defaultChecked={settings.order_message_enabled} className="size-4 accent-tinta" />
-          Envio automático: mandar a confirmação a cada pedido da loja (precisa do servidor conectado)
+          Envio automático: mandar a confirmação a cada pedido da loja (com a integração ligada)
         </label>
         <label className="flex items-center gap-3 text-sm">
           <input type="checkbox" name="promotions_enabled" defaultChecked={settings.promotions_enabled} className="size-4 accent-tinta" />
-          Envio automático: permitir divulgar promoções em lote (precisa do servidor conectado)
+          Envio automático: permitir divulgar promoções em lote (com a integração ligada)
         </label>
         <Field label="Mensagem de confirmação do pedido" htmlFor="order_template" error={errors.order_template}>
           <Textarea id="order_template" rows={12} maxLength={2000} value={template} onChange={(e) => setTemplate(e.target.value)} className="font-mono text-[13px]" />

@@ -46,13 +46,13 @@ async function Content() {
           <Badge tone={status.tone}>{status.label}</Badge>
         </div>
         <CardDescription className="mb-5 mt-1">
-          <strong className="font-medium text-foreground">Sem servidor (como está hoje):</strong> no pedido, o botão “Enviar confirmação no WhatsApp”
-          abre a conversa com o cliente já com a mensagem escrita; na promoção, cada cliente autorizado tem um botão “Enviar”. Alguém da loja
-          confere e toca em enviar.
+          <strong className="font-medium text-foreground">Integração ligada:</strong> as confirmações de pedido saem sozinhas e as promoções
+          são enviadas em lote, pelo celular da loja conectado com o QR Code. Funciona como o WhatsApp Web: o celular precisa ficar com
+          internet, e a conexão pode cair e precisar ser refeita (lendo o QR Code de novo).
           <span className="mt-2 block">
-            <strong className="font-medium text-foreground">Automático (opcional):</strong> com uma instância da Z-API conectada abaixo, as
-            confirmações saem sozinhas e as promoções são enviadas em lote. Funciona como o WhatsApp Web: o celular da loja precisa ficar com
-            internet, e a conexão pode cair e precisar ser refeita (lendo o QR Code de novo).
+            <strong className="font-medium text-foreground">Integração desligada:</strong> no pedido, o botão “Enviar confirmação no WhatsApp”
+            abre a conversa com o cliente já com a mensagem escrita; na promoção, cada cliente autorizado tem um botão “Enviar”. Alguém da
+            loja confere e toca em enviar.
           </span>
         </CardDescription>
 
