@@ -19,7 +19,7 @@ Uma fase só é **Concluída** quando o critério de aceite é atendido no ambie
 | 7 — Personalização da loja | **Concluído** (aceito pelo usuário) | Publicado em produção |
 | Equipe (acessos) | **Testado** (publicado em produção; aguardando validação) | Migration aplicada em 01/12 |
 | 8 — Asaas | Não iniciado | Depende de conta Asaas (sandbox) |
-| 9 — WhatsApp + Promoções | **Implementado e testado** (branch `fase-9-whatsapp-promocoes`) | Promoções funcionam sem dependências. O WhatsApp está pronto, mas **não foi testado com um servidor Evolution real** (o usuário ainda não tem um): não está concluído |
+| 9 — WhatsApp + Promoções | **Testado** (publicado em produção; migrations aplicadas em 11/12) | Promoções funcionam sem dependências. O WhatsApp está pronto, mas **não foi testado com um servidor Evolution real** (o usuário ainda não tem um): não está concluído |
 | 10 — PWA avançada e finalização | Não iniciado | |
 
 ## Dependências externas em aberto
@@ -40,7 +40,7 @@ Uma fase só é **Concluída** quando o critério de aceite é atendido no ambie
 | Aparelho Android e iPhone para teste de instalação | Pendência da Fase 1 | Kairós |
 | Servidor Evolution API (VPS própria ou provedor) com endereço https e API key | Envio real de WhatsApp (Fase 9) | dev/Kairós |
 | Variável `INTEGRATIONS_ENCRYPTION_KEY` na Vercel (Production e Preview) | Guardar a API key do WhatsApp | dev |
-| Migrations `20261210000200_store_aroma.sql` e `20261211000100_promotions_whatsapp.sql` | Aroma na loja, promoções e WhatsApp | dev |
+| ~~Migrations `20261210000200_store_aroma.sql` e `20261211000100_promotions_whatsapp.sql`~~ | — | aplicadas em 11/12 |
 | ~~Migration da Equipe~~ | — | aplicada em 01/12 |
 | ~~Migration de categorias de matérias-primas e aroma~~ | — | aplicada em 10/12 |
 | Transferir a propriedade do sistema para o responsável da Kairós (hoje o proprietário é a conta do desenvolvedor) | Entrega | Kairós / dev — Equipe → Tornar proprietário |
@@ -287,7 +287,7 @@ Critério: *o proprietário dá acesso a outra pessoa sem mexer no Supabase.*
 | Categorias de matérias-primas (árvore, igual às de produtos; nunca aparecem na loja), campo no cadastro, filtro e coluna na lista | Testado | `supabase/migrations/20261210000100_categories_and_aroma.sql`, `src/app/admin/materias-primas/categorias/*`, `src/components/catalog/category-manager.tsx` | 3 testes (nome repetido, ciclo, exclusão, outra empresa, papel) | — |
 | Aroma do produto (texto com sugestões dos aromas já usados), coluna na lista e busca por aroma | Testado | mesma migration, `product-form.tsx` | 1 teste | — |
 | Lista de produtos na ordem Categoria · Produto · Aroma; cadastro na mesma ordem | Testado | `src/app/admin/produtos/page.tsx` | build | — |
-| Aroma na página do produto da loja e busca da loja por aroma | Testado | `supabase/migrations/20261210000200_store_aroma.sql`, `src/app/(store)/p/[slug]/page.tsx` | 1 teste | migration a aplicar |
+| Aroma na página do produto da loja e busca da loja por aroma | Testado | `supabase/migrations/20261210000200_store_aroma.sql`, `src/app/(store)/p/[slug]/page.tsx` | 1 teste | — |
 
 ### Como validar
 
