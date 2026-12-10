@@ -96,3 +96,53 @@
 @utility tracking-brand {
   letter-spacing: 0.32em;
 }
+
+/* ---- Loja: ambiente de vela e aroma (animações respeitam "reduzir movimento") ---- */
+@keyframes kairos-glow {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 0.85; transform: scale(1.06); }
+}
+@keyframes kairos-smoke {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0; }
+  20% { opacity: 0.5; }
+  100% { transform: translate3d(2rem, -14rem, 0) scale(1.8); opacity: 0; }
+}
+@keyframes kairos-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes kairos-kenburns {
+  from { transform: scale(1); }
+  to { transform: scale(1.08); }
+}
+@utility animate-glow {
+  animation: kairos-glow 6s ease-in-out infinite;
+}
+@utility animate-smoke {
+  animation: kairos-smoke 9s ease-out infinite;
+}
+@utility animate-marquee {
+  animation: kairos-marquee 40s linear infinite;
+}
+@utility animate-kenburns {
+  animation: kairos-kenburns 7s ease-out forwards;
+}
+.reveal {
+  opacity: 0;
+  transform: translateY(1.25rem);
+  transition: opacity 0.8s ease, transform 0.8s ease;
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-glow, .animate-smoke, .animate-marquee, .animate-kenburns {
+    animation: none;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
