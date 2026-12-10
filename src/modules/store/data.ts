@@ -78,7 +78,7 @@ export async function getStoreProduct(slug: string): Promise<StoreProductDetail 
   const { data, error } = await createPublicClient().rpc("store_product", { p_slug: slug });
   if (error || !data) return null;
   const p = data as StoreProductDetail;
-  return { ...p, price: num(p.price), available: num(p.available) };
+  return { ...p, aroma: p.aroma ?? null, price: num(p.price), available: num(p.available) };
 }
 
 /** Todos os slugs públicos (sitemap). */

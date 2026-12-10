@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: PageProps<"/p/[slug]">): Prom
   const { slug } = await params;
   const product = SLUG.test(slug) ? await getStoreProduct(slug) : null;
   if (!product) return { title: "Produto não encontrado", robots: { index: false } };
-  const description = (product.description ?? `${product.name} na loja Kairós.`).replace(/\s+/g, " ").slice(0, 160);
+  const description = (product.description ?? `${product.name}${product.aroma ? ` — aroma ${product.aroma}` : ""} na loja Kairós.`).replace(/\s+/g, " ").slice(0, 160);
   const image = product.images[0] ? productImageUrl(product.images[0].path) : undefined;
   return {
     title: product.name,
@@ -100,7 +100,14 @@ async function Product({ params }: PageProps<"/p/[slug]">) {
             </>
           )}
         </nav>
-        <h1 className="font-display text-4xl leading-tight">{product.name}</h1>
+        <div className="space-y-2">
+          <h1 className="font-display text-4xl leading-tight">{product.name}</h1>
+          {product.aroma && (
+            <p className="text-sm text-muted-foreground">
+              <span className="uppercase tracking-[0.15em] text-xs">Aroma</span> · <span className="text-foreground">{product.aroma}</span>
+            </p>
+          )}
+        </div>
         <p className="text-2xl tabular-nums">{formatMoney(product.price)}</p>
         <Badge tone={availability.tone}>{availability.text}</Badge>
         <AddToCart productId={product.id} available={product.available} enabled={settings?.enabled ?? false} />

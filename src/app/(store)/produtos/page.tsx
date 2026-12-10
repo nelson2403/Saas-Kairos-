@@ -59,7 +59,7 @@ async function Catalog({ searchParams }: { searchParams: PageProps<"/produtos">[
         </nav>
         <form role="search" className="flex gap-2" action="/produtos">
           {categoria && <input type="hidden" name="categoria" value={categoria} />}
-          <Input name="q" type="search" defaultValue={q} placeholder="Buscar produto" aria-label="Buscar produto" className="md:w-64" />
+          <Input name="q" type="search" defaultValue={q} placeholder="Buscar produto ou aroma" aria-label="Buscar produto ou aroma" className="md:w-64" />
           <button type="submit" className={buttonVariants({ variant: "secondary" })}>
             Buscar
           </button>

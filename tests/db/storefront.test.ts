@@ -85,6 +85,15 @@ describe("leitura pública", () => {
     expect(none.rows[0].p).toBeNull();
   });
 
+  it("página do produto mostra o aroma e a busca encontra por aroma", async () => {
+    const p = await product({ stock: 2 });
+    await db.query("update public.products set aroma = 'Chá branco' where id = $1", [p.id]);
+    const detail = await anon((tx) => tx.query<{ p: Record<string, unknown> }>("select public.store_product($1) as p", [p.slug]));
+    expect(detail.rows[0].p).toMatchObject({ id: p.id, aroma: "Chá branco" });
+    const found = await anon((tx) => tx.query<{ id: string }>("select id from public.store_products(p_search => 'chá BRANCO')"));
+    expect(found.rows.map((r) => r.id)).toEqual([p.id]);
+  });
+
   it("anônimo não lê tabelas nem chama o checkout ou o limite de tentativas", async () => {
     await expect(anon((tx) => tx.query("select id from public.products"))).resolves.toMatchObject({ rows: [] });
     await expect(anon((tx) => tx.query("select id from public.orders"))).resolves.toMatchObject({ rows: [] });

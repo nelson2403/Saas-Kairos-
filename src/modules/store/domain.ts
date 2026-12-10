@@ -28,6 +28,7 @@ export type StoreProductDetail = {
   id: string;
   slug: string;
   name: string;
+  aroma: string | null;
   description: string | null;
   price: number;
   sku: string | null;

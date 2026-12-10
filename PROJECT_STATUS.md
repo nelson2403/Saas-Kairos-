@@ -282,14 +282,17 @@ Critério: *o proprietário dá acesso a outra pessoa sem mexer no Supabase.*
 | Funcionalidade | Status | Arquivos | Testes | Pendências |
 |---|---|---|---|---|
 | Categorias de matérias-primas (árvore, igual às de produtos; nunca aparecem na loja), campo no cadastro, filtro e coluna na lista | Testado | `supabase/migrations/20261210000100_categories_and_aroma.sql`, `src/app/admin/materias-primas/categorias/*`, `src/components/catalog/category-manager.tsx` | 3 testes (nome repetido, ciclo, exclusão, outra empresa, papel) | — |
-| Aroma do produto (texto com sugestões dos aromas já usados), coluna na lista e busca por aroma | Testado | mesma migration, `product-form.tsx` | 1 teste | exibir o aroma na loja (a definir) |
+| Aroma do produto (texto com sugestões dos aromas já usados), coluna na lista e busca por aroma | Testado | mesma migration, `product-form.tsx` | 1 teste | — |
 | Lista de produtos na ordem Categoria · Produto · Aroma; cadastro na mesma ordem | Testado | `src/app/admin/produtos/page.tsx` | build | — |
+| Aroma na página do produto da loja e busca da loja por aroma | Testado | `supabase/migrations/20261210000200_store_aroma.sql`, `src/app/(store)/p/[slug]/page.tsx` | 1 teste | migration a aplicar |
 
 ### Como validar
 
 1. No Supabase → SQL Editor, executar `20261210000100_categories_and_aroma.sql`.
 2. Matérias-primas → **Categorias**: criar "Ceras" e "Essências"; editar uma matéria-prima e escolher a categoria; filtrar a lista por categoria.
 3. Produtos → editar um produto: Categoria, Produto e Aroma (ex.: Chá branco); conferir as colunas da lista e a busca por "chá".
+4. Executar `20261210000200_store_aroma.sql`; abrir na loja um produto com aroma (aparece abaixo do nome) e buscar "chá" em /produtos.
+
 ## Decisões registradas
 
 - **Service Worker próprio** em vez de plugin (ver ARCHITECTURE §3).
