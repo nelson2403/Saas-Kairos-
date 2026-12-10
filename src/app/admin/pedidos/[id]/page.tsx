@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, MessageCircle } from "lucide-react";
 import { PageHeader, SectionSkeleton } from "@/components/layout/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge, Card, CardTitle } from "@/components/ui/card";
@@ -13,6 +13,7 @@ import { CHANNEL_LABEL, ORDER_STATUS_LABEL, ORDER_STATUS_TONE, PAYMENT_METHOD_LA
 import { canRefund, canSell, getOrder } from "@/modules/sales/service";
 import { formatAddress, formatPhone } from "@/modules/partners/domain";
 import { DELIVERY_LABEL, whatsappLink } from "@/modules/store/domain";
+import { getOrderConfirmationText } from "@/modules/whatsapp/service";
 import { CancelOrder, DeliverOrder, PayOrder, RefundOrder } from "./order-actions";
 
 export const metadata: Metadata = { title: "Pedido" };
@@ -152,6 +153,11 @@ async function Detail({ params, searchParams }: PageProps<"/admin/pedidos/[id]">
               {order.close_reason && <Row label="Motivo">{order.close_reason}</Row>}
               {order.notes && <Row label="Observações">{order.notes}</Row>}
             </dl>
+            {order.contact?.phone && (
+              <Suspense>
+                <ConfirmationButton orderId={order.id} phone={order.contact.phone} />
+              </Suspense>
+            )}
           </Card>
 
           {sell && order.status === "pending" && (
@@ -200,6 +206,21 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
     <div className="flex justify-between gap-3">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="text-right tabular-nums">{children}</dd>
+    </div>
+  );
+}
+
+/** Abre o WhatsApp da loja na conversa com o cliente, com a confirmação do pedido escrita. */
+async function ConfirmationButton({ orderId, phone }: { orderId: string; phone: string }) {
+  const text = await getOrderConfirmationText(orderId);
+  const href = text ? whatsappLink(phone, text) : null;
+  if (!href) return null;
+  return (
+    <div className="mt-4 border-t border-border pt-4">
+      <a href={href} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", className: "w-full" })}>
+        <MessageCircle aria-hidden /> Enviar confirmação no WhatsApp
+      </a>
+      <p className="mt-2 text-xs text-muted-foreground">Abre o WhatsApp da loja com a mensagem pronta; é só conferir e enviar.</p>
     </div>
   );
 }

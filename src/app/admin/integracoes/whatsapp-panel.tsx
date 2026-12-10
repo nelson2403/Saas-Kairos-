@@ -237,11 +237,11 @@ export function Preferences({ settings }: { settings: WhatsappSettings }) {
       <fieldset disabled={pending} className="space-y-3">
         <label className="flex items-center gap-3 text-sm">
           <input type="checkbox" name="order_message_enabled" defaultChecked={settings.order_message_enabled} className="size-4 accent-tinta" />
-          Enviar confirmação ao cliente a cada pedido da loja
+          Envio automático: mandar a confirmação a cada pedido da loja (precisa do servidor conectado)
         </label>
         <label className="flex items-center gap-3 text-sm">
           <input type="checkbox" name="promotions_enabled" defaultChecked={settings.promotions_enabled} className="size-4 accent-tinta" />
-          Permitir divulgar promoções pelo WhatsApp
+          Envio automático: permitir divulgar promoções em lote (precisa do servidor conectado)
         </label>
         <Field label="Mensagem de confirmação do pedido" htmlFor="order_template" error={errors.order_template}>
           <Textarea id="order_template" rows={12} maxLength={2000} value={template} onChange={(e) => setTemplate(e.target.value)} className="font-mono text-[13px]" />

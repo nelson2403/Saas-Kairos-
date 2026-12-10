@@ -11,8 +11,9 @@ import { canManageCatalog, categoryPaths, listCategories } from "@/modules/inven
 import { PROMOTION_STATE, promotionState } from "@/modules/promotions/domain";
 import { getPromotion, listProductOptions } from "@/modules/promotions/service";
 import { defaultPromotionMessage } from "@/modules/whatsapp/domain";
-import { campaignProgress, getAudienceCount, getWhatsappOverview } from "@/modules/whatsapp/service";
+import { campaignProgress, getAudienceCount, getAudienceList, getWhatsappOverview } from "@/modules/whatsapp/service";
 import { Campaign } from "../campaign";
+import { ManualCampaign } from "../manual-campaign";
 import { PromotionForm } from "../promotion-form";
 
 export const metadata: Metadata = { title: "Promoção" };
@@ -55,7 +56,7 @@ async function Content({ params }: { params: PageProps<"/admin/promocoes/[id]">[
           <CardTitle className="flex items-center gap-2">
             <MessageCircle className="size-5" aria-hidden /> Divulgar no WhatsApp
           </CardTitle>
-          <CardDescription className="mb-4 mt-1">Envia a promoção do número conectado da loja para os clientes que autorizaram.</CardDescription>
+          <CardDescription className="mb-4 mt-1">Envia a promoção do WhatsApp da loja para os clientes que autorizaram.</CardDescription>
           {state === "active" || state === "scheduled" ? (
             <Suspense fallback={<SectionSkeleton lines={3} />}>
               <CampaignBox promotion={promotion} />
@@ -70,16 +71,21 @@ async function Content({ params }: { params: PageProps<"/admin/promocoes/[id]">[
 }
 
 async function CampaignBox({ promotion }: { promotion: NonNullable<Awaited<ReturnType<typeof getPromotion>>> }) {
-  const [overview, audience, progress] = await Promise.all([getWhatsappOverview(), getAudienceCount(), campaignProgress(promotion.id)]);
+  const overview = await getWhatsappOverview();
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, "");
-  const ready = overview.status === "connected" && overview.settings.promotions_enabled;
+  const message = defaultPromotionMessage(promotion, siteUrl);
+  // sem servidor conectado: divulgação manual, abrindo o WhatsApp da loja conversa por conversa
+  if (overview.status !== "connected") {
+    return <ManualCampaign promotionId={promotion.id} defaultMessage={message} audience={await getAudienceList()} />;
+  }
+  const [audience, progress] = await Promise.all([getAudienceCount(), campaignProgress(promotion.id)]);
   return (
     <Campaign
       promotionId={promotion.id}
-      defaultMessage={defaultPromotionMessage(promotion, siteUrl)}
+      defaultMessage={message}
       audience={audience}
       initial={progress}
-      ready={ready}
+      ready={overview.settings.promotions_enabled}
     />
   );
 }

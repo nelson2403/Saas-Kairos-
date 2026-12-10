@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { requireRole } from "@/lib/auth/dal";
+import { requireMembership, requireRole } from "@/lib/auth/dal";
 import { dbErrorMessage, toFieldErrors, type ActionResult } from "@/lib/action-result";
 import { hasEncryptionKey, open, randomToken, seal, type Sealed } from "@/lib/integrations/crypto";
 import * as evo from "@/lib/integrations/evolution";
@@ -416,4 +416,44 @@ export async function sendPromotionBatch(promotionId: string) {
   const ids = (own ?? []).map((m) => m.id as string);
   const r = ids.length ? await processQueue({ kinds: ["promotion"], limit: ids.length, ids, paceMs: [4000, 9000] }) : { sent: 0, failed: 0 };
   return { ...r, progress: await campaignProgress(promotionId) };
+}
+
+// ---------------------------------------------------------------------------
+// Envio manual (sem servidor): abre o WhatsApp da loja com a mensagem pronta
+// ---------------------------------------------------------------------------
+/** Texto da confirmação de um pedido, no modelo configurado em Integrações. */
+export async function getOrderConfirmationText(orderId: string): Promise<string | null> {
+  const { companyId } = await requireMembership();
+  const supabase = await createClient();
+  // confere pelo RLS que o pedido é da empresa de quem pediu
+  const { data: own } = await supabase.from("orders").select("id").eq("company_id", companyId).eq("id", orderId).maybeSingle();
+  if (!own) return null;
+  const ctx = await orderContext(orderId, companyId);
+  if (!ctx) return null;
+  return renderOrderMessage(settingsOf(await loadIntegration(companyId)).order_template, ctx);
+}
+
+export type AudienceMember = { id: string; name: string; phone: string };
+
+/** Clientes que autorizaram receber novidades pelo WhatsApp (divulgação manual). */
+export async function getAudienceList(): Promise<AudienceMember[]> {
+  const { companyId } = await requireRole(["owner", "admin", "manager"]);
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("customers")
+    .select("id, name, phone")
+    .eq("company_id", companyId)
+    .eq("whatsapp_opt_in", true)
+    .eq("status", "active")
+    .is("anonymized_at", null)
+    .not("phone", "is", null)
+    .order("name")
+    .limit(2000);
+  const seen = new Set<string>();
+  return ((data ?? []) as AudienceMember[]).filter((c) => {
+    const d = c.phone.replace(/\D/g, "");
+    if (d.length < 10 || seen.has(d)) return false;
+    seen.add(d);
+    return true;
+  });
 }

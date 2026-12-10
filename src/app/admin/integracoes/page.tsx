@@ -46,8 +46,14 @@ async function Content() {
           <Badge tone={status.tone}>{status.label}</Badge>
         </div>
         <CardDescription className="mb-5 mt-1">
-          Envia a confirmação de cada pedido da loja e as promoções do número da loja, pela Evolution API. Funciona como o WhatsApp Web:
-          o celular precisa ficar com internet, e a conexão pode cair e precisar ser refeita.
+          <strong className="font-medium text-foreground">Sem servidor (como está hoje):</strong> no pedido, o botão “Enviar confirmação no WhatsApp”
+          abre a conversa com o cliente já com a mensagem escrita; na promoção, cada cliente autorizado tem um botão “Enviar”. Alguém da loja
+          confere e toca em enviar.
+          <span className="mt-2 block">
+            <strong className="font-medium text-foreground">Automático (opcional):</strong> com um servidor da Evolution API conectado abaixo, as
+            confirmações saem sozinhas e as promoções são enviadas em lote. Funciona como o WhatsApp Web: o celular precisa ficar com internet, e a
+            conexão pode cair e precisar ser refeita.
+          </span>
         </CardDescription>
 
         {!wa.encryptionReady && (
@@ -72,9 +78,9 @@ async function Content() {
 
       {wa.canManage && (
         <Card>
-          <CardTitle>Mensagens automáticas</CardTitle>
+          <CardTitle>Texto das mensagens</CardTitle>
           <CardDescription className="mb-4 mt-1">
-            Variáveis da confirmação: {ORDER_VARIABLES.map(([v, d]) => `${v} (${d})`).join(", ")}.
+            Usado no botão do pedido e no envio automático. Variáveis: {ORDER_VARIABLES.map(([v, d]) => `${v} (${d})`).join(", ")}.
           </CardDescription>
           <Preferences settings={wa.settings} />
         </Card>
