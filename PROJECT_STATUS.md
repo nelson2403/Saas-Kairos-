@@ -317,6 +317,7 @@ Critério: *o proprietário dá acesso a outra pessoa sem mexer no Supabase.*
 - A Z-API usa o WhatsApp Web (não é a API oficial da Meta). A conexão pode cair e o WhatsApp pode restringir números que enviam muitas mensagens. Por isso as divulgações são espaçadas e só vão para quem autorizou.
 - A divulgação envia enquanto a tela da promoção estiver aberta (funciona em qualquer plano da Vercel, sem tarefa em segundo plano). Fechou a tela: clique em "Continuar envio".
 - **Z-API Omni** (api.omni.z-api.io), canal WhatsApp Web: credenciais = ID do canal + Chave de API (`sk_live_…`, Bearer). Rotas: `/v1/channels/{id}/zapi/status`, `/zapi/qr-code/image` (QR no próprio Kairós), `/zapi/disconnect`, `/messages`, `/webhooks` (formato Z_API, opcional). A Z-API clássica (api.z-api.io) não serve para canais criados no painel Omni (“Instance not found”). É paga por canal (há teste). Testado só com respostas simuladas.
+- **Página inicial da loja (10/12/2026):** vitrine giratória com os produtos reais com foto (gira com 2+ produtos), luz de vela e fumaça animadas no destaque, categorias em cartões com foto, "Novidades" em fileira deslizante, faixa de aromas (aparece com 2+ aromas cadastrados) e seções que surgem ao rolar. Sem animação para quem usa "reduzir movimento".
 
 ### Como validar a Fase 9
 
