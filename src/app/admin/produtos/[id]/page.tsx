@@ -16,6 +16,7 @@ import {
   getItemBalance,
   getProduct,
   listCategories,
+  listAromas,
   listMovements,
   listProductImages,
   listUnits,
@@ -38,7 +39,7 @@ async function ProductDetail({ params, searchParams }: PageProps<"/admin/produto
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const { role, companyId } = await requireMembership();
-  const [product, categories, units, balance, movements, images, recipe] = await Promise.all([
+  const [product, categories, units, balance, movements, images, recipe, aromas] = await Promise.all([
     getProduct(id),
     listCategories().then(categoryPaths),
     listUnits(),
@@ -46,6 +47,7 @@ async function ProductDetail({ params, searchParams }: PageProps<"/admin/produto
     listMovements({ itemType: "product", itemId: id }),
     listProductImages(id),
     getRecipeStatus(id),
+    listAromas(),
   ]);
   if (!product) notFound();
 
@@ -86,6 +88,7 @@ async function ProductDetail({ params, searchParams }: PageProps<"/admin/produto
             product={product}
             categories={categories}
             units={units}
+            aromas={aromas}
             canEdit={canManageCatalog(role)}
             unitLocked={movements.total > 0 || recipe.versions > 0}
             hasRecipe={!!recipe.activeVersion}

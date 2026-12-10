@@ -64,7 +64,7 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/admin/p
   return (
     <>
       <form className="mb-4 grid gap-2 sm:grid-cols-[1fr_auto_auto_auto]" role="search">
-        <Input name="q" defaultValue={q} placeholder="Buscar por nome, SKU ou código de barras" aria-label="Buscar produtos" />
+        <Input name="q" defaultValue={q} placeholder="Buscar por nome, aroma, SKU ou código de barras" aria-label="Buscar produtos" />
         <Select name="categoria" defaultValue={category} aria-label="Categoria">
           <option value="">Todas as categorias</option>
           {categories.map((c) => (
@@ -91,8 +91,9 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/admin/p
         <Table>
           <thead>
             <tr>
-              <Th>Produto</Th>
               <Th>Categoria</Th>
+              <Th>Produto</Th>
+              <Th>Aroma</Th>
               <Th className="text-right">Preço</Th>
               <Th className="text-right">Margem</Th>
               <Th className="text-right">Estoque</Th>
@@ -105,6 +106,7 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/admin/p
               const margin = marginPercent(Number(p.sale_price), p.cost_price == null ? null : Number(p.cost_price));
               return (
                 <tr key={p.id} className="hover:bg-muted/40">
+                  <Td className="text-muted-foreground">{p.category?.name ?? "—"}</Td>
                   <Td>
                     <Link href={`/admin/produtos/${p.id}`} className="flex items-center gap-3">
                       <Thumb path={[...p.images].sort((a, b) => a.sort_order - b.sort_order)[0]?.storage_path} />
@@ -114,7 +116,7 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/admin/p
                       </span>
                     </Link>
                   </Td>
-                  <Td className="text-muted-foreground">{p.category?.name ?? "—"}</Td>
+                  <Td className="text-muted-foreground">{p.aroma ?? "—"}</Td>
                   <Td className="text-right tabular-nums">{formatMoney(p.sale_price)}</Td>
                   <Td className="text-right tabular-nums">{margin === null ? "—" : `${margin.toLocaleString("pt-BR")}%`}</Td>
                   <Td className="whitespace-nowrap text-right tabular-nums">

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { PageHeader, SectionSkeleton } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
 import { requireRole } from "@/lib/auth/dal";
-import { CATALOG_ROLES, categoryPaths, listCategories, listUnits } from "@/modules/inventory/service";
+import { CATALOG_ROLES, categoryPaths, listAromas, listCategories, listUnits } from "@/modules/inventory/service";
 import { ProductForm } from "../product-form";
 
 export const metadata: Metadata = { title: "Novo produto" };
@@ -23,6 +23,6 @@ export default function NewProductPage() {
 
 async function Form() {
   await requireRole(CATALOG_ROLES);
-  const [categories, units] = await Promise.all([listCategories().then(categoryPaths), listUnits()]);
-  return <ProductForm product={null} categories={categories} units={units} canEdit unitLocked={false} />;
+  const [categories, units, aromas] = await Promise.all([listCategories().then(categoryPaths), listUnits(), listAromas()]);
+  return <ProductForm product={null} categories={categories} units={units} aromas={aromas} canEdit unitLocked={false} />;
 }

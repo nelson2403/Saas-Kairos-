@@ -17,12 +17,14 @@ export function RawMaterialForm({
   canEdit,
   unitLocked,
   suppliers,
+  categories,
 }: {
   material: RawMaterial | null;
   units: Unit[];
   canEdit: boolean;
   unitLocked: boolean;
   suppliers: { id: string; name: string; trade_name: string | null; status: string }[];
+  categories: { id: string; path: string }[];
 }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(
     saveRawMaterialAction.bind(null, material?.id ?? null),
@@ -40,6 +42,16 @@ export function RawMaterialForm({
         </Field>
         <Field label="Código" htmlFor="code" error={errors.code}>
           <Input id="code" name="code" defaultValue={material?.code ?? ""} maxLength={60} />
+        </Field>
+        <Field label="Categoria" htmlFor="category_id" error={errors.category_id} className="sm:col-span-2">
+          <Select id="category_id" name="category_id" defaultValue={material?.category_id ?? ""}>
+            <option value="">Sem categoria</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.path}
+              </option>
+            ))}
+          </Select>
         </Field>
 
         <Field

@@ -40,6 +40,7 @@ export const productSchema = z.object({
   sku: optionalText(60),
   barcode: optionalText(48).refine((v) => !v || /^[0-9A-Za-z-]{4,48}$/.test(v), "Código de barras inválido."),
   category_id: optionalUuid,
+  aroma: optionalText(80),
   unit_id: uuid,
   sale_price: decimal({ label: "Preço de venda" }).refine(
     (n) => Number.isInteger(Math.round(n * 1e6) / 1e4),
@@ -63,6 +64,7 @@ export const rawMaterialSchema = z.object({
   density: optionalDecimal("Densidade").refine((v) => v === null || v > 0, "Densidade deve ser maior que zero."),
   min_stock: optionalDecimal("Estoque mínimo").transform((v) => v ?? 0),
   preferred_supplier_id: optionalUuid,
+  category_id: optionalUuid,
   notes: optionalText(2000),
   status,
 });

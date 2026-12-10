@@ -16,6 +16,7 @@ const UNIQUE_MESSAGES: [string, string][] = [
   ["products_company_id_slug_key", "Já existe um produto com este nome de URL."],
   ["raw_materials_code_uq", "Já existe uma matéria-prima com este código."],
   ["product_categories_name_uq", "Já existe uma categoria com este nome."],
+  ["raw_material_categories_name_uq", "Já existe uma categoria com este nome."],
   ["measurement_units_company_id_code_key", "Já existe uma unidade com esta sigla."],
 ];
 

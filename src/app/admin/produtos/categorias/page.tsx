@@ -4,7 +4,8 @@ import { PageHeader, SectionSkeleton } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
 import { requireMembership } from "@/lib/auth/dal";
 import { canManageCatalog, categoryPaths, listCategories } from "@/modules/inventory/service";
-import { CategoryManager } from "./category-manager";
+import { CategoryManager } from "@/components/catalog/category-manager";
+import { deleteCategoryAction, saveCategoryAction } from "../actions";
 
 export const metadata: Metadata = { title: "Categorias" };
 
@@ -24,5 +25,13 @@ export default function CategoriesPage() {
 async function Categories() {
   const { role } = await requireMembership();
   const categories = categoryPaths(await listCategories());
-  return <CategoryManager categories={categories} canEdit={canManageCatalog(role)} />;
+  return (
+    <CategoryManager
+      categories={categories}
+      canEdit={canManageCatalog(role)}
+      saveAction={saveCategoryAction}
+      deleteAction={deleteCategoryAction}
+      itemsLabel="Os produtos"
+    />
+  );
 }

@@ -3,7 +3,7 @@
 Estados: **Não iniciado · Em desenvolvimento · Implementado · Testado · Concluído · Bloqueado**
 Uma fase só é **Concluída** quando o critério de aceite é atendido no ambiente de teste.
 
-Última atualização: 30/11/2026
+Última atualização: 10/12/2026
 
 ## Resumo
 
@@ -39,6 +39,7 @@ Uma fase só é **Concluída** quando o critério de aceite é atendido no ambie
 | Revisão da Política de Privacidade (`/privacidade`) pela proprietária | Publicação da loja | Kairós |
 | Aparelho Android e iPhone para teste de instalação | Pendência da Fase 1 | Kairós |
 | ~~Migration da Equipe~~ | — | aplicada em 01/12 |
+| Aplicar `20261210000100_categories_and_aroma.sql` no SQL Editor | Categorias de matérias-primas e aroma | dev |
 | Transferir a propriedade do sistema para o responsável da Kairós (hoje o proprietário é a conta do desenvolvedor) | Entrega | Kairós / dev — Equipe → Tornar proprietário |
 
 ## Fase 1 — Fundação + PWA
@@ -275,6 +276,20 @@ Critério: *o proprietário dá acesso a outra pessoa sem mexer no Supabase.*
 4. Em uma janela anônima, entrar com esse e-mail e a senha temporária: o sistema pede uma senha nova antes de mostrar qualquer coisa.
 5. Com a conta de teste, conferir o que o papel permite; depois, na conta principal, suspender o acesso e ver que a conta de teste perde tudo.
 6. Para a proprietária: criar o acesso como **Administrador**. Quando for a hora da entrega, usar **Tornar proprietário**.
+
+## Ajustes de cadastro (pedidos da proprietária)
+
+| Funcionalidade | Status | Arquivos | Testes | Pendências |
+|---|---|---|---|---|
+| Categorias de matérias-primas (árvore, igual às de produtos; nunca aparecem na loja), campo no cadastro, filtro e coluna na lista | Testado | `supabase/migrations/20261210000100_categories_and_aroma.sql`, `src/app/admin/materias-primas/categorias/*`, `src/components/catalog/category-manager.tsx` | 3 testes (nome repetido, ciclo, exclusão, outra empresa, papel) | — |
+| Aroma do produto (texto com sugestões dos aromas já usados), coluna na lista e busca por aroma | Testado | mesma migration, `product-form.tsx` | 1 teste | exibir o aroma na loja (a definir) |
+| Lista de produtos na ordem Categoria · Produto · Aroma; cadastro na mesma ordem | Testado | `src/app/admin/produtos/page.tsx` | build | — |
+
+### Como validar
+
+1. No Supabase → SQL Editor, executar `20261210000100_categories_and_aroma.sql`.
+2. Matérias-primas → **Categorias**: criar "Ceras" e "Essências"; editar uma matéria-prima e escolher a categoria; filtrar a lista por categoria.
+3. Produtos → editar um produto: Categoria, Produto e Aroma (ex.: Chá branco); conferir as colunas da lista e a busca por "chá".
 ## Decisões registradas
 
 - **Service Worker próprio** em vez de plugin (ver ARCHITECTURE §3).

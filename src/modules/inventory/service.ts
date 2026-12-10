@@ -31,6 +31,7 @@ export type Product = {
   sku: string | null;
   barcode: string | null;
   category_id: string | null;
+  aroma: string | null;
   unit_id: string;
   sale_price: string;
   cost_price: string | null;
@@ -50,6 +51,7 @@ export type RawMaterial = {
   min_stock: string;
   last_cost: string | null;
   preferred_supplier_id: string | null;
+  category_id: string | null;
   notes: string | null;
   status: "active" | "inactive" | "archived";
   updated_at: string;
@@ -157,11 +159,16 @@ export async function saveStockSettings(allowNegative: boolean): Promise<ActionR
 // ---------------------------------------------------------------------------
 // Categorias
 // ---------------------------------------------------------------------------
-export async function listCategories(): Promise<Category[]> {
+/** "product": categorias de produtos (também usadas na loja); "raw_material": de matérias-primas. */
+export type CategoryKind = "product" | "raw_material";
+const CATEGORY_TABLE = { product: "product_categories", raw_material: "raw_material_categories" } as const;
+const CATEGORY_ITEMS = { product: "Produtos", raw_material: "Matérias-primas" } as const;
+
+export async function listCategories(kind: CategoryKind = "product"): Promise<Category[]> {
   await requireMembership();
   const supabase = await createClient();
   const { data, error } = await supabase
-    .from("product_categories")
+    .from(CATEGORY_TABLE[kind])
     .select("id, name, parent_id, active, sort_order")
     .order("sort_order")
     .order("name");
@@ -179,24 +186,24 @@ export function categoryPaths(categories: Category[]) {
   return categories.map((c) => ({ ...c, path: path(c) })).sort((a, b) => a.path.localeCompare(b.path, "pt-BR"));
 }
 
-export async function saveCategory(id: string | null, input: Record<string, unknown>): Promise<ActionResult> {
+export async function saveCategory(id: string | null, input: Record<string, unknown>, kind: CategoryKind = "product"): Promise<ActionResult> {
   const { companyId } = await requireRole(CATALOG_ROLES);
   const parsed = categorySchema.safeParse(input);
   if (!parsed.success) return { ok: false, fieldErrors: toFieldErrors(parsed.error.issues) };
   const supabase = await createClient();
   const { error } = id
-    ? await supabase.from("product_categories").update(parsed.data).eq("id", id)
-    : await supabase.from("product_categories").insert({ ...parsed.data, company_id: companyId });
+    ? await supabase.from(CATEGORY_TABLE[kind]).update(parsed.data).eq("id", id)
+    : await supabase.from(CATEGORY_TABLE[kind]).insert({ ...parsed.data, company_id: companyId });
   if (error) return { ok: false, error: dbErrorMessage(error) };
   return { ok: true, message: id ? "Categoria atualizada." : "Categoria criada." };
 }
 
-export async function deleteCategory(id: string): Promise<ActionResult> {
+export async function deleteCategory(id: string, kind: CategoryKind = "product"): Promise<ActionResult> {
   await requireRole(CATALOG_ROLES);
   const supabase = await createClient();
-  const { error, count } = await supabase.from("product_categories").delete({ count: "exact" }).eq("id", id);
+  const { error, count } = await supabase.from(CATEGORY_TABLE[kind]).delete({ count: "exact" }).eq("id", id);
   if (error || !count) return { ok: false, error: dbErrorMessage(error, "Não foi possível excluir a categoria.") };
-  return { ok: true, message: "Categoria excluída. Produtos dela ficaram sem categoria." };
+  return { ok: true, message: `Categoria excluída. ${CATEGORY_ITEMS[kind]} dela ficaram sem categoria.` };
 }
 
 // ---------------------------------------------------------------------------
@@ -221,11 +228,24 @@ export async function listProducts(filters: { q?: string; status?: string; categ
   if (filters.category) query = query.eq("category_id", filters.category);
   if (filters.q) {
     const q = filters.q.replace(/[%,()]/g, " ").trim();
-    if (q) query = query.or(`name.ilike.%${q}%,sku.ilike.%${q}%,barcode.eq.${q}`);
+    if (q) query = query.or(`name.ilike.%${q}%,aroma.ilike.%${q}%,sku.ilike.%${q}%,barcode.eq.${q}`);
   }
   const { data, error } = await query;
   if (error) throw new Error("Não foi possível carregar os produtos.");
   return data as unknown as ProductListItem[];
+}
+
+/** Aromas já usados (sugestões no cadastro, para manter a mesma grafia). */
+export async function listAromas(): Promise<string[]> {
+  await requireMembership();
+  const supabase = await createClient();
+  const { data } = await supabase.from("products").select("aroma").not("aroma", "is", null).limit(2000);
+  const seen = new Map<string, string>();
+  for (const r of data ?? []) {
+    const a = (r.aroma as string).trim();
+    if (a && !seen.has(a.toLowerCase())) seen.set(a.toLowerCase(), a);
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b, "pt-BR"));
 }
 
 export async function getProduct(id: string) {
@@ -265,12 +285,17 @@ export async function saveProduct(id: string | null, input: Record<string, unkno
 // ---------------------------------------------------------------------------
 // Matérias-primas
 // ---------------------------------------------------------------------------
-export type RawMaterialListItem = RawMaterial & { unit: { code: string } };
+export type RawMaterialListItem = RawMaterial & { unit: { code: string }; category: { name: string } | null };
 
-export async function listRawMaterials(filters: { q?: string; status?: string }) {
+export async function listRawMaterials(filters: { q?: string; status?: string; category?: string }) {
   await requireMembership();
   const supabase = await createClient();
-  let query = supabase.from("raw_materials").select("*, unit:measurement_units(code)").order("name").limit(500);
+  let query = supabase
+    .from("raw_materials")
+    .select("*, unit:measurement_units(code), category:raw_material_categories(name)")
+    .order("name")
+    .limit(500);
+  if (filters.category) query = query.eq("category_id", filters.category);
   if (filters.status && filters.status !== "all") query = query.eq("status", filters.status);
   else if (!filters.status) query = query.neq("status", "archived");
   if (filters.q) {

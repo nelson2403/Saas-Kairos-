@@ -18,6 +18,7 @@ export function ProductForm({
   canEdit,
   unitLocked,
   hasRecipe = false,
+  aromas = [],
 }: {
   product: Product | null;
   categories: { id: string; path: string }[];
@@ -25,6 +26,7 @@ export function ProductForm({
   canEdit: boolean;
   unitLocked: boolean;
   hasRecipe?: boolean;
+  aromas?: string[];
 }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(
     saveProductAction.bind(null, product?.id ?? null),
@@ -38,18 +40,7 @@ export function ProductForm({
   return (
     <form action={action} className="grid gap-4 sm:grid-cols-2">
       <fieldset disabled={!canEdit || pending} className="contents">
-        <Field label="Nome" htmlFor="name" error={errors.name} className="sm:col-span-2">
-          <Input id="name" name="name" defaultValue={product?.name} required maxLength={160} aria-invalid={!!errors.name} />
-        </Field>
-
-        <Field label="SKU (código interno)" htmlFor="sku" error={errors.sku}>
-          <Input id="sku" name="sku" defaultValue={product?.sku ?? ""} maxLength={60} aria-invalid={!!errors.sku} />
-        </Field>
-        <Field label="Código de barras" htmlFor="barcode" error={errors.barcode} hint="EAN/GTIN. Um leitor USB digita direto neste campo.">
-          <Input id="barcode" name="barcode" defaultValue={product?.barcode ?? ""} inputMode="numeric" maxLength={48} aria-invalid={!!errors.barcode} />
-        </Field>
-
-        <Field label="Categoria" htmlFor="category_id" error={errors.category_id}>
+        <Field label="Categoria" htmlFor="category_id" error={errors.category_id} className="sm:col-span-2">
           <Select id="category_id" name="category_id" defaultValue={product?.category_id ?? ""}>
             <option value="">Sem categoria</option>
             {categories.map((c) => (
@@ -59,6 +50,25 @@ export function ProductForm({
             ))}
           </Select>
         </Field>
+        <Field label="Produto" htmlFor="name" error={errors.name} hint="Ex.: Vela aromática 200g" className="sm:col-span-2">
+          <Input id="name" name="name" defaultValue={product?.name} required maxLength={160} aria-invalid={!!errors.name} />
+        </Field>
+        <Field label="Aroma" htmlFor="aroma" error={errors.aroma} hint="Opcional. Ex.: Chá branco. Sugere os aromas já cadastrados." className="sm:col-span-2">
+          <Input id="aroma" name="aroma" list="aroma-options" defaultValue={product?.aroma ?? ""} maxLength={80} autoComplete="off" aria-invalid={!!errors.aroma} />
+          <datalist id="aroma-options">
+            {aromas.map((a) => (
+              <option key={a} value={a} />
+            ))}
+          </datalist>
+        </Field>
+
+        <Field label="SKU (código interno)" htmlFor="sku" error={errors.sku}>
+          <Input id="sku" name="sku" defaultValue={product?.sku ?? ""} maxLength={60} aria-invalid={!!errors.sku} />
+        </Field>
+        <Field label="Código de barras" htmlFor="barcode" error={errors.barcode} hint="EAN/GTIN. Um leitor USB digita direto neste campo.">
+          <Input id="barcode" name="barcode" defaultValue={product?.barcode ?? ""} inputMode="numeric" maxLength={48} aria-invalid={!!errors.barcode} />
+        </Field>
+
         <Field
           label="Unidade de estoque"
           htmlFor="unit_id"
