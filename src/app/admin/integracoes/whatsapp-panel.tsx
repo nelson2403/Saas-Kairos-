@@ -55,8 +55,8 @@ export function ServerForm({ disabled }: { disabled: boolean }) {
     >
       <p className="text-sm text-muted-foreground">
         Para o envio automático, conecte uma instância da <strong>Z-API</strong> (z-api.io). No painel da Z-API, copie o{" "}
-        <strong>ID da instância</strong> e o <strong>token</strong> (em Instâncias) e o <strong>Client-Token</strong> (em Segurança). O Kairós
-        confere os dados e configura sozinho o aviso de respostas (para o “SAIR”).
+        <strong>ID da instância</strong> e o <strong>token</strong> (ícones de copiar na linha da conexão). O Client-Token só é necessário em
+        contas antigas que o exigem. O Kairós confere os dados e configura sozinho o aviso de respostas (para o “SAIR”).
       </p>
       <fieldset disabled={disabled || pending} className="grid gap-4 md:grid-cols-3">
         <Field label="ID da instância" htmlFor="instance_id" error={errors.instance_id}>
@@ -65,7 +65,7 @@ export function ServerForm({ disabled }: { disabled: boolean }) {
         <Field label="Token da instância" htmlFor="token" error={errors.token} hint="Guardado criptografado.">
           <Input id="token" name="token" type="password" autoComplete="off" />
         </Field>
-        <Field label="Client-Token" htmlFor="client_token" error={errors.client_token} hint="Guardado criptografado.">
+        <Field label="Client-Token (opcional)" htmlFor="client_token" error={errors.client_token} hint="Deixe em branco se a sua conta não tiver.">
           <Input id="client_token" name="client_token" type="password" autoComplete="off" />
         </Field>
       </fieldset>

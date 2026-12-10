@@ -82,7 +82,7 @@ async function zapiConfig(row: IntegrationRow | null): Promise<zapi.ZapiConfig |
   const instanceId = settingsOf(row).instance_id;
   if (!instanceId) return null;
   const [token, clientToken] = await Promise.all([readSecret(row.id, "zapi_token"), readSecret(row.id, "zapi_client_token")]);
-  return token && clientToken ? { instanceId, token, clientToken } : null;
+  return token ? { instanceId, token, clientToken: clientToken ?? null } : null;
 }
 
 async function setStatus(row: { id: string }, status: WhatsappStatus, lastError: string | null = null) {
@@ -145,7 +145,9 @@ const accountSchema = z.object({
   client_token: z
     .string()
     .trim()
-    .regex(/^[A-Za-z0-9_-]{8,120}$/, "Cole o Client-Token (painel da Z-API → Segurança)"),
+    .optional()
+    .transform((v) => v || null)
+    .refine((v) => v === null || /^[A-Za-z0-9_-]{8,120}$/.test(v), "Client-Token inválido"),
 });
 
 export async function saveZapiAccount(input: unknown): Promise<ActionResult> {
@@ -178,7 +180,8 @@ export async function saveZapiAccount(input: unknown): Promise<ActionResult> {
   try {
     const webhookToken = randomToken();
     await writeSecret(row, "zapi_token", cfg.token);
-    await writeSecret(row, "zapi_client_token", cfg.clientToken);
+    if (cfg.clientToken) await writeSecret(row, "zapi_client_token", cfg.clientToken);
+    else await createAdminClient().from("integration_secrets").delete().eq("integration_id", row.id).eq("name", "zapi_client_token");
     await writeSecret(row, "webhook_token", webhookToken);
     await zapi.setReceivedWebhook(cfg, `${siteUrl()}/api/webhooks/whatsapp?token=${webhookToken}`);
   } catch (e) {

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 const zapi = await import("@/lib/integrations/zapi");
 
-const cfg = { instanceId: "INST123456", token: "TOKEN123456", clientToken: "CLIENT123456" };
+const cfg = { instanceId: "INST123456", token: "TOKEN123456", clientToken: "CLIENT123456" as string | null };
 
 function mockFetch(status: number, body: unknown) {
   const fn = vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
@@ -42,5 +42,14 @@ describe("cliente Z-API", () => {
     const err = await zapi.sendText(cfg, "5511987654321", "x").catch((e: Error) => e);
     expect(String(err)).toMatch(/instance not connected/);
     expect(String(err)).not.toContain("TOKEN123456");
+  });
+});
+
+describe("Client-Token opcional", () => {
+  it("sem Client-Token não envia o cabeçalho", async () => {
+    const fn = mockFetch(200, { connected: true });
+    await zapi.status({ ...cfg, clientToken: null });
+    const [, init] = fn.mock.calls[0] as unknown as [string, RequestInit];
+    expect(Object.keys(init.headers as Record<string, string>)).not.toContain("Client-Token");
   });
 });

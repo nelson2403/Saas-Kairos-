@@ -5,7 +5,8 @@ import "server-only";
  * token e Client-Token nunca vão para o navegador. Erros devolvem mensagens
  * sem dados sensíveis.
  */
-export type ZapiConfig = { instanceId: string; token: string; clientToken: string };
+/** clientToken: token de segurança da conta (painel antigo da Z-API); opcional. */
+export type ZapiConfig = { instanceId: string; token: string; clientToken: string | null };
 
 export class ZapiError extends Error {
   constructor(
@@ -23,7 +24,7 @@ async function call<T>(cfg: ZapiConfig, path: string, init: { method?: string; b
   try {
     res = await fetch(`${base(cfg)}${path}`, {
       method: init.method ?? "GET",
-      headers: { "content-type": "application/json", "Client-Token": cfg.clientToken },
+      headers: { "content-type": "application/json", ...(cfg.clientToken ? { "Client-Token": cfg.clientToken } : {}) },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       signal: AbortSignal.timeout(20_000),
       cache: "no-store",
@@ -34,7 +35,7 @@ async function call<T>(cfg: ZapiConfig, path: string, init: { method?: string; b
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
     if (res.status === 401 || res.status === 403) {
-      throw new ZapiError("A Z-API recusou as credenciais. Confira o ID da instância, o token e o Client-Token.", res.status);
+      throw new ZapiError("A Z-API recusou as credenciais. Confira o ID e o token da instância (e o Client-Token, se a sua conta exigir).", res.status);
     }
     if (res.status === 404) throw new ZapiError("Instância não encontrada na Z-API. Confira o ID e o token.", 404);
     const msg = typeof data.error === "string" ? data.error : typeof data.message === "string" ? data.message : "";
