@@ -316,7 +316,7 @@ Critério: *o proprietário dá acesso a outra pessoa sem mexer no Supabase.*
 
 - A Z-API usa o WhatsApp Web (não é a API oficial da Meta). A conexão pode cair e o WhatsApp pode restringir números que enviam muitas mensagens. Por isso as divulgações são espaçadas e só vão para quem autorizou.
 - A divulgação envia enquanto a tela da promoção estiver aberta (funciona em qualquer plano da Vercel, sem tarefa em segundo plano). Fechou a tela: clique em "Continuar envio".
-- Z-API (`/status`, `/qr-code/image`, `/send-text`, `/disconnect`, `/update-webhook-received`), os mesmos endereços usados no projeto Api-Whatsapp do usuário. A Z-API é paga por instância (há período de teste). Só foi testado com respostas simuladas. A Evolution foi removida em 11/12 a pedido do usuário.
+- Z-API (`/status`, `/qr-code/image`, `/send-text`, `/disconnect`, `/update-webhook-received`), os mesmos endereços usados no projeto Api-Whatsapp do usuário. A Z-API é paga por instância (há período de teste). Client-Token opcional (o painel novo da Z-API não o usa; a chave sk_live é só da API de gestão). Só foi testado com respostas simuladas. A Evolution foi removida em 11/12 a pedido do usuário.
 
 ### Como validar a Fase 9
 
