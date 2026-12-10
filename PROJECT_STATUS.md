@@ -19,7 +19,7 @@ Uma fase só é **Concluída** quando o critério de aceite é atendido no ambie
 | 7 — Personalização da loja | **Concluído** (aceito pelo usuário) | Publicado em produção |
 | Equipe (acessos) | **Testado** (publicado em produção; aguardando validação) | Migration aplicada em 01/12 |
 | 8 — Asaas | Não iniciado | Depende de conta Asaas (sandbox) |
-| 9 — WhatsApp + Promoções | **Testado** (publicado em produção; migrations aplicadas em 11/12) | Promoções funcionam sem dependências. Envio manual pelo WhatsApp da loja funcionando. O envio automático foi trocado para a **Z-API** (11/12) e ainda **não foi testado com uma instância real**, por isso não está concluído |
+| 9 — WhatsApp + Promoções | **Testado** (publicado em produção; migrations aplicadas em 11/12) | Promoções funcionam sem dependências. Envio manual pelo WhatsApp da loja funcionando. O envio automático foi trocado para a **Z-API** (11/12, publicado em produção) e ainda **não foi testado com uma instância real**, por isso não está concluído |
 | 10 — PWA avançada e finalização | Não iniciado | |
 
 ## Dependências externas em aberto
