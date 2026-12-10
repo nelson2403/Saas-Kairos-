@@ -19,7 +19,7 @@ Uma fase só é **Concluída** quando o critério de aceite é atendido no ambie
 | 7 — Personalização da loja | **Concluído** (aceito pelo usuário) | Publicado em produção |
 | Equipe (acessos) | **Testado** (publicado em produção; aguardando validação) | Migration aplicada em 01/12 |
 | 8 — Asaas | Não iniciado | Depende de conta Asaas (sandbox) |
-| 9 — WhatsApp + Promoções | **Testado** (publicado em produção; migrations aplicadas em 11/12) | Promoções funcionam sem dependências. O WhatsApp está pronto, mas **não foi testado com um servidor Evolution real** (o usuário ainda não tem um): não está concluído |
+| 9 — WhatsApp + Promoções | **Testado** (publicado em produção; migrations aplicadas em 11/12) | Promoções funcionam sem dependências. Envio manual pelo WhatsApp da loja funcionando. O envio automático foi trocado para a **Z-API** (11/12) e ainda **não foi testado com uma instância real**, por isso não está concluído |
 | 10 — PWA avançada e finalização | Não iniciado | |
 
 ## Dependências externas em aberto
@@ -38,7 +38,7 @@ Uma fase só é **Concluída** quando o critério de aceite é atendido no ambie
 | Variável `CRON_SECRET` na Vercel (e conferir `SUPABASE_SECRET_KEY` e `NEXT_PUBLIC_SITE_URL` = endereço público) | Expiração diária de reservas; checkout; sitemap/SEO | dev |
 | Revisão da Política de Privacidade (`/privacidade`) pela proprietária | Publicação da loja | Kairós |
 | Aparelho Android e iPhone para teste de instalação | Pendência da Fase 1 | Kairós |
-| Servidor Evolution API (VPS própria ou provedor) com endereço https e API key | Envio real de WhatsApp (Fase 9) | dev/Kairós |
+| Instância Z-API ativa (ID, token e Client-Token) | Envio automático de WhatsApp (Fase 9) | dev/Kairós |
 | Variável `INTEGRATIONS_ENCRYPTION_KEY` na Vercel (Production e Preview) | Guardar a API key do WhatsApp | dev |
 | ~~Migrations `20261210000200_store_aroma.sql` e `20261211000100_promotions_whatsapp.sql`~~ | — | aplicadas em 11/12 |
 | ~~Migration da Equipe~~ | — | aplicada em 01/12 |
@@ -296,7 +296,7 @@ Critério: *o proprietário dá acesso a outra pessoa sem mexer no Supabase.*
 3. Produtos → editar um produto: Categoria, Produto e Aroma (ex.: Chá branco); conferir as colunas da lista e a busca por "chá".
 4. Executar `20261210000200_store_aroma.sql`; abrir na loja um produto com aroma (aparece abaixo do nome) e buscar "chá" em /produtos.
 
-## Fase 9 — WhatsApp (Evolution API) e Promoções
+## Fase 9 — WhatsApp (Z-API ou envio manual) e Promoções
 
 | Funcionalidade | Status | Arquivos | Testes | Pendências |
 |---|---|---|---|---|
@@ -304,19 +304,19 @@ Critério: *o proprietário dá acesso a outra pessoa sem mexer no Supabase.*
 | Preço promocional calculado só no banco (`private.promo_price`): catálogo, carrinho e **checkout cobram o mesmo valor**; vale o melhor desconto; desconto que zeraria o preço é ignorado; item do pedido guarda a promoção | Testado | `create_order`, `store_products`, `store_product`, `store_quote` | checkout com promoção, melhor desconto, categoria pai, encerrada/futura/inativa | promoções não se aplicam às vendas do painel (preço digitado) |
 | Loja: preço original riscado, selo "-20%", nome e validade da promoção na página do produto, bloco de promoções na página inicial, filtro "Em promoção" | Implementado | `src/components/store/price.tsx`, `home-sections.tsx`, `(store)/produtos` | build | — |
 | Fila de mensagens do WhatsApp com chave única por motivo (pedido, promoção+telefone): **nunca envia duplicado**; envio separado com `for update skip locked`; envio interrompido vira falha (não reenvia sozinho) | Testado | migration (`whatsapp_messages`, `fn_whatsapp_claim`, `fn_whatsapp_mark`) | 2 chamadas simultâneas não pegam a mesma mensagem; resultado não muda depois de enviada | — |
-| Confirmação de pedido da loja: entra na fila na mesma transação do pedido (se conectado e ativado) e é enviada logo após a resposta ao cliente; texto editável com variáveis; expira em 24 h | Testado (banco) / **não testado com servidor real** | trigger `orders_whatsapp_enqueue`, `src/modules/whatsapp/*` | entra 1 vez; não entra desconectado ou desativado; 2 testes de texto | servidor Evolution |
-| Divulgação de promoção: só para clientes com autorização de WhatsApp (conferida de novo na hora do envio), uma vez por cliente, com "responda SAIR" automático; envio em lotes espaçados (4–9 s) com barra de progresso, pausar e continuar | Testado (banco) / **não testado com servidor real** | `fn_whatsapp_enqueue_promotion`, `src/app/admin/promocoes/campaign.tsx` | só autorizados, sem repetição, papel | servidor Evolution |
-| Cliente responde SAIR (ou PARAR/STOP/CANCELAR): perde a autorização de WhatsApp (registrado no histórico de consentimentos com origem "whatsapp") e as mensagens pendentes não saem | Testado (banco e domínio) | webhook `/api/webhooks/whatsapp`, `fn_whatsapp_opt_out` | opt-out, número com e sem o 9 | servidor Evolution |
-| Integrações → WhatsApp: servidor (endereço + API key **criptografada AES-256-GCM**), QR Code ou código de pareamento (**nunca gravado**), status, desconectar, remover, mensagem de teste, histórico com telefone mascarado e "Reenviar" | Implementado | `src/app/admin/integracoes/*`, `src/lib/integrations/{crypto,evolution}.ts` | 3 testes de criptografia; webhook recusa token inválido (401) | servidor Evolution |
+| Confirmação de pedido da loja: entra na fila na mesma transação do pedido (se conectado e ativado) e é enviada logo após a resposta ao cliente; texto editável com variáveis; expira em 24 h | Testado (banco) / **não testado com servidor real** | trigger `orders_whatsapp_enqueue`, `src/modules/whatsapp/*` | entra 1 vez; não entra desconectado ou desativado; 2 testes de texto | instância Z-API |
+| Divulgação de promoção: só para clientes com autorização de WhatsApp (conferida de novo na hora do envio), uma vez por cliente, com "responda SAIR" automático; envio em lotes espaçados (4–9 s) com barra de progresso, pausar e continuar | Testado (banco) / **não testado com servidor real** | `fn_whatsapp_enqueue_promotion`, `src/app/admin/promocoes/campaign.tsx` | só autorizados, sem repetição, papel | instância Z-API |
+| Cliente responde SAIR (ou PARAR/STOP/CANCELAR): perde a autorização de WhatsApp (registrado no histórico de consentimentos com origem "whatsapp") e as mensagens pendentes não saem | Testado (banco e domínio) | webhook `/api/webhooks/whatsapp`, `fn_whatsapp_opt_out` | opt-out, número com e sem o 9 | instância Z-API |
+| Integrações → WhatsApp: conta Z-API (ID da instância + token e Client-Token **criptografados AES-256-GCM**), QR Code renovado a cada ~16 s (**nunca gravado**), status, desconectar, remover, mensagem de teste, histórico com telefone mascarado e "Reenviar" | Implementado | `src/app/admin/integracoes/*`, `src/lib/integrations/{crypto,zapi}.ts` | 3 testes de criptografia + 3 do cliente Z-API (respostas simuladas); webhook recusa token inválido (401) | instância Z-API |
 | **WhatsApp sem servidor (modo atual):** botão "Enviar confirmação no WhatsApp" no pedido (abre o WhatsApp da loja com a mensagem do modelo) e divulgação manual da promoção (lista dos clientes autorizados, um botão por cliente, marcação do que já foi aberto no aparelho) | Implementado | `src/app/admin/pedidos/[id]/page.tsx`, `src/app/admin/promocoes/manual-campaign.tsx`, `getOrderConfirmationText`, `getAudienceList` | build (publicado em produção) | quem responder SAIR é desmarcado à mão no cadastro do cliente |
 | Webhook validado por token aleatório (comparação em tempo constante) e nome da instância; não grava o conteúdo das mensagens | Implementado | `src/modules/whatsapp/webhook.ts` | smoke test (401) | — |
 | LGPD: anonimizar o cliente apaga telefone e texto das mensagens; checkout e política de privacidade explicam a confirmação pelo WhatsApp e o "SAIR" | Testado | trigger `customers_whatsapp_forget`, `checkout-form.tsx`, `privacidade` | 1 teste | revisão da política pela proprietária |
 
 ### Limitações conhecidas
 
-- A Evolution API usa o WhatsApp Web (não é a API oficial da Meta). A conexão pode cair e o WhatsApp pode restringir números que enviam muitas mensagens. Por isso as divulgações são espaçadas e só vão para quem autorizou.
+- A Z-API usa o WhatsApp Web (não é a API oficial da Meta). A conexão pode cair e o WhatsApp pode restringir números que enviam muitas mensagens. Por isso as divulgações são espaçadas e só vão para quem autorizou.
 - A divulgação envia enquanto a tela da promoção estiver aberta (funciona em qualquer plano da Vercel, sem tarefa em segundo plano). Fechou a tela: clique em "Continuar envio".
-- Feito sobre a Evolution API v2 (`/instance/create`, `/instance/connect`, `/message/sendText`, `/webhook/set`). Só foi testado com respostas simuladas. O primeiro teste real pode exigir ajustes.
+- Z-API (`/status`, `/qr-code/image`, `/send-text`, `/disconnect`, `/update-webhook-received`), os mesmos endereços usados no projeto Api-Whatsapp do usuário. A Z-API é paga por instância (há período de teste). Só foi testado com respostas simuladas. A Evolution foi removida em 11/12 a pedido do usuário.
 
 ### Como validar a Fase 9
 

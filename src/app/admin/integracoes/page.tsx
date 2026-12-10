@@ -50,9 +50,9 @@ async function Content() {
           abre a conversa com o cliente já com a mensagem escrita; na promoção, cada cliente autorizado tem um botão “Enviar”. Alguém da loja
           confere e toca em enviar.
           <span className="mt-2 block">
-            <strong className="font-medium text-foreground">Automático (opcional):</strong> com um servidor da Evolution API conectado abaixo, as
-            confirmações saem sozinhas e as promoções são enviadas em lote. Funciona como o WhatsApp Web: o celular precisa ficar com internet, e a
-            conexão pode cair e precisar ser refeita.
+            <strong className="font-medium text-foreground">Automático (opcional):</strong> com uma instância da Z-API conectada abaixo, as
+            confirmações saem sozinhas e as promoções são enviadas em lote. Funciona como o WhatsApp Web: o celular da loja precisa ficar com
+            internet, e a conexão pode cair e precisar ser refeita (lendo o QR Code de novo).
           </span>
         </CardDescription>
 
@@ -69,8 +69,8 @@ async function Content() {
 
         {!wa.canManage ? (
           <p className="text-sm text-muted-foreground">Somente o proprietário ou um administrador altera a conexão.</p>
-        ) : wa.hasServer ? (
-          <WhatsappConnection status={wa.status} lastError={wa.lastError} lastCheckedAt={wa.lastCheckedAt} baseUrl={wa.settings.base_url ?? ""} />
+        ) : wa.hasAccount ? (
+          <WhatsappConnection status={wa.status} lastError={wa.lastError} lastCheckedAt={wa.lastCheckedAt} instanceId={wa.settings.instance_id ?? ""} />
         ) : (
           <ServerForm disabled={!wa.encryptionReady || !wa.siteUrlReady} />
         )}

@@ -25,7 +25,7 @@ function FeedbackLine({ feedback }: { feedback: Feedback }) {
   return feedback.ok ? <p className="text-sm text-success">{feedback.text}</p> : <FieldError message={feedback.text} />;
 }
 
-/** Endereço e chave do servidor Evolution API (a chave nunca volta para o navegador). */
+/** Credenciais da Z-API (guardadas criptografadas; nunca voltam para o navegador). */
 export function ServerForm({ disabled }: { disabled: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -42,27 +42,31 @@ export function ServerForm({ disabled }: { disabled: boolean }) {
         setErrors({});
         setFeedback(null);
         start(async () => {
-          const r = await saveServerAction({ base_url: f.get("base_url"), api_key: f.get("api_key") });
+          const r = await saveServerAction({ instance_id: f.get("instance_id"), token: f.get("token"), client_token: f.get("client_token") });
           if (!r.ok) {
             setErrors(r.fieldErrors ?? {});
             setFeedback(r.error ? { ok: false, text: r.error } : null);
             return;
           }
-          setFeedback({ ok: true, text: r.message ?? "Servidor salvo." });
+          setFeedback({ ok: true, text: r.message ?? "Conta salva." });
           router.refresh();
         });
       }}
     >
       <p className="text-sm text-muted-foreground">
-        Para conectar é preciso um servidor da <strong>Evolution API</strong> (próprio, numa VPS, ou contratado de um provedor). Informe o
-        endereço e a chave global (API key) dele. O Kairós cria a conexão “kairos” e configura o aviso de status automaticamente.
+        Para o envio automático, conecte uma instância da <strong>Z-API</strong> (z-api.io). No painel da Z-API, copie o{" "}
+        <strong>ID da instância</strong> e o <strong>token</strong> (em Instâncias) e o <strong>Client-Token</strong> (em Segurança). O Kairós
+        confere os dados e configura sozinho o aviso de respostas (para o “SAIR”).
       </p>
-      <fieldset disabled={disabled || pending} className="grid gap-4 md:grid-cols-2">
-        <Field label="Endereço do servidor" htmlFor="base_url" error={errors.base_url} hint="Ex.: https://evolution.seudominio.com.br">
-          <Input id="base_url" name="base_url" type="url" inputMode="url" autoComplete="off" placeholder="https://" />
+      <fieldset disabled={disabled || pending} className="grid gap-4 md:grid-cols-3">
+        <Field label="ID da instância" htmlFor="instance_id" error={errors.instance_id}>
+          <Input id="instance_id" name="instance_id" autoComplete="off" spellCheck={false} />
         </Field>
-        <Field label="API key" htmlFor="api_key" error={errors.api_key} hint="Guardada criptografada; não é mostrada de novo.">
-          <Input id="api_key" name="api_key" type="password" autoComplete="off" />
+        <Field label="Token da instância" htmlFor="token" error={errors.token} hint="Guardado criptografado.">
+          <Input id="token" name="token" type="password" autoComplete="off" />
+        </Field>
+        <Field label="Client-Token" htmlFor="client_token" error={errors.client_token} hint="Guardado criptografado.">
+          <Input id="client_token" name="client_token" type="password" autoComplete="off" />
         </Field>
       </fieldset>
       <Button type="submit" disabled={disabled || pending}>
@@ -79,12 +83,12 @@ export function WhatsappConnection({
   status,
   lastError,
   lastCheckedAt,
-  baseUrl,
+  instanceId,
 }: {
   status: WhatsappStatus;
   lastError: string | null;
   lastCheckedAt: string | null;
-  baseUrl: string;
+  instanceId: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -92,9 +96,11 @@ export function WhatsappConnection({
   const [feedback, setFeedback] = useState<Feedback>(null);
   const polls = useRef(0);
 
-  // Enquanto o QR está na tela, confere a cada 4 s se o celular conectou (até ~2 min).
+  // Enquanto o QR está na tela: confere a cada 4 s se o celular conectou e
+  // renova a imagem a cada ~16 s (o QR da Z-API expira rápido). Para após ~2 min.
+  const showingQr = qr !== null;
   useEffect(() => {
-    if (!qr) return;
+    if (!showingQr) return;
     polls.current = 0;
     const timer = setInterval(async () => {
       polls.current += 1;
@@ -106,10 +112,13 @@ export function WhatsappConnection({
       } else if (polls.current >= 30) {
         setQr(null);
         setFeedback({ ok: false, text: "O QR Code expirou. Clique em conectar para gerar outro." });
+      } else if (polls.current % 4 === 0) {
+        const next = await connectAction();
+        if (next.ok && !next.data.connected && next.data.qr) setQr({ image: next.data.qr, code: null });
       }
     }, 4000);
     return () => clearInterval(timer);
-  }, [qr, router]);
+  }, [showingQr, router]);
 
   function run(fn: () => Promise<{ ok: boolean; message?: string; error?: string }>) {
     setFeedback(null);
@@ -123,7 +132,7 @@ export function WhatsappConnection({
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Servidor: <span className="text-foreground">{baseUrl}</span>
+        Z-API · instância <span className="text-foreground">{instanceId.slice(0, 6)}…</span>
         {lastCheckedAt && ` · conferido em ${new Date(lastCheckedAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`}
       </p>
       {lastError && status !== "connected" && <p className="text-sm text-danger">Último erro: {lastError}</p>}
@@ -135,7 +144,7 @@ export function WhatsappConnection({
             // eslint-disable-next-line @next/next/no-img-element
             <img src={qr.image} alt="QR Code para conectar o WhatsApp" className="size-64" />
           ) : (
-            <p className="text-sm">O servidor não devolveu o QR Code. Tente de novo em alguns segundos.</p>
+            <p className="text-sm">A Z-API ainda não devolveu o QR Code. Aguarde alguns segundos.</p>
           )}
           {qr.code && (
             <p className="text-sm">
@@ -192,9 +201,9 @@ export function WhatsappConnection({
           type="button"
           variant="ghost"
           disabled={pending}
-          onClick={() => window.confirm("Remover o servidor e apagar a API key guardada?") && run(removeServerAction)}
+          onClick={() => window.confirm("Remover a conta da Z-API e apagar as credenciais guardadas?") && run(removeServerAction)}
         >
-          <Trash2 aria-hidden /> Remover servidor
+          <Trash2 aria-hidden /> Remover conta
         </Button>
       </div>
       <FeedbackLine feedback={feedback} />

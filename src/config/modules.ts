@@ -54,7 +54,7 @@ export const ADMIN_MODULES: AdminModule[] = [
   { slug: "relatorios", label: "Relatórios", href: "/admin/relatorios", icon: BarChart3, phase: 5, status: "available", summary: "Relatórios com exportação em PDF e Excel." },
   { slug: "loja", label: "Personalizar loja", href: "/admin/loja", icon: Store, phase: 7, status: "available", summary: "Aparência, página inicial, banners e SEO da loja, com rascunho, publicação e versões." },
   { slug: "promocoes", label: "Promoções", href: "/admin/promocoes", icon: Percent, phase: 9, status: "available", summary: "Descontos com início e fim, mostrados na loja e divulgados no WhatsApp." },
-  { slug: "integracoes", label: "Integrações", href: "/admin/integracoes", icon: Plug, phase: 9, status: "available", summary: "WhatsApp (Evolution API): confirmação de pedidos e promoções. Asaas na Fase 8." },
+  { slug: "integracoes", label: "Integrações", href: "/admin/integracoes", icon: Plug, phase: 9, status: "available", summary: "WhatsApp: confirmação de pedidos e promoções (manual ou automático pela Z-API). Asaas na Fase 8." },
   { slug: "equipe", label: "Equipe", href: "/admin/equipe", icon: UserCog, phase: 7, status: "available", summary: "Acessos, papéis, suspensão, nova senha e transferência de propriedade." },
   { slug: "configuracoes", label: "Configurações", href: "/admin/configuracoes", icon: Settings, phase: 1, status: "available", summary: "Dados da empresa e preferências." },
   { slug: "status", label: "Status do app", href: "/admin/status", icon: Activity, phase: 1, status: "available", summary: "Conexão, sincronização, instalação e versão." },

@@ -4,10 +4,10 @@ import { revalidatePath } from "next/cache";
 import {
   disconnectWhatsapp,
   refreshWhatsappStatus,
-  removeWhatsappServer,
+  removeWhatsappAccount,
   retryMessage,
   saveWhatsappPreferences,
-  saveWhatsappServer,
+  saveZapiAccount,
   sendTestMessage,
   startWhatsappConnection,
 } from "@/modules/whatsapp/service";
@@ -18,7 +18,7 @@ const done = <T extends { ok: boolean }>(r: T): T => {
 };
 
 export async function saveServerAction(input: unknown) {
-  return done(await saveWhatsappServer(input));
+  return done(await saveZapiAccount(input));
 }
 export async function connectAction() {
   return startWhatsappConnection();
@@ -30,7 +30,7 @@ export async function disconnectAction() {
   return done(await disconnectWhatsapp());
 }
 export async function removeServerAction() {
-  return done(await removeWhatsappServer());
+  return done(await removeWhatsappAccount());
 }
 export async function savePreferencesAction(input: unknown) {
   return done(await saveWhatsappPreferences(input));

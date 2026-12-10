@@ -5,21 +5,25 @@ import { createClient } from "@/lib/supabase/server";
 import { requireMembership, requireRole } from "@/lib/auth/dal";
 import { dbErrorMessage, toFieldErrors, type ActionResult } from "@/lib/action-result";
 import { hasEncryptionKey, open, randomToken, seal, type Sealed } from "@/lib/integrations/crypto";
-import * as evo from "@/lib/integrations/evolution";
+import * as zapi from "@/lib/integrations/zapi";
 import { DEFAULT_ORDER_TEMPLATE, renderOrderMessage, type OrderContext } from "./domain";
 
 /**
- * WhatsApp (Evolution API). Credenciais criptografadas em integration_secrets
- * (lidas só com a chave secreta do servidor). O envio sempre passa pela fila
- * whatsapp_messages: o banco garante que cada mensagem é separada uma única vez.
+ * WhatsApp via Z-API (conexão hospedada pela Z-API). Token e Client-Token
+ * ficam criptografados em integration_secrets (lidos só com a chave secreta do
+ * servidor). O envio sempre passa pela fila whatsapp_messages: o banco garante
+ * que cada mensagem é separada uma única vez.
+ *
+ * Observação: a linha em `integrations` usa o provider "whatsapp_evolution"
+ * (nome do esqueleto da Fase 1); ele representa "a integração de WhatsApp",
+ * e config.engine = "zapi" diz qual serviço está em uso.
  */
 
 const PROVIDER = "whatsapp_evolution";
-const INSTANCE = "kairos";
 
 export type WhatsappSettings = {
-  base_url: string | null;
-  instance: string;
+  engine: "zapi";
+  instance_id: string | null;
   order_message_enabled: boolean;
   promotions_enabled: boolean;
   order_template: string;
@@ -33,8 +37,8 @@ const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, "
 function settingsOf(row: IntegrationRow | null): WhatsappSettings {
   const c = row?.config ?? {};
   return {
-    base_url: c.base_url ?? null,
-    instance: c.instance ?? INSTANCE,
+    engine: "zapi",
+    instance_id: c.engine === "zapi" ? (c.instance_id ?? null) : null,
     order_message_enabled: c.order_message_enabled !== false,
     promotions_enabled: c.promotions_enabled !== false,
     order_template: c.order_template || DEFAULT_ORDER_TEMPLATE,
@@ -73,19 +77,19 @@ async function writeSecret(row: { id: string; company_id: string }, name: string
   if (error) throw new Error("Não foi possível guardar a credencial.");
 }
 
-async function evolutionConfig(row: IntegrationRow | null): Promise<evo.EvolutionConfig | null> {
+async function zapiConfig(row: IntegrationRow | null): Promise<zapi.ZapiConfig | null> {
   if (!row) return null;
-  const s = settingsOf(row);
-  if (!s.base_url) return null;
-  const apiKey = await readSecret(row.id, "api_key");
-  return apiKey ? { baseUrl: s.base_url, apiKey, instance: s.instance } : null;
+  const instanceId = settingsOf(row).instance_id;
+  if (!instanceId) return null;
+  const [token, clientToken] = await Promise.all([readSecret(row.id, "zapi_token"), readSecret(row.id, "zapi_client_token")]);
+  return token && clientToken ? { instanceId, token, clientToken } : null;
 }
 
 async function setStatus(row: { id: string }, status: WhatsappStatus, lastError: string | null = null) {
   await createAdminClient().from("integrations").update({ status, last_error: lastError, last_checked_at: new Date().toISOString() }).eq("id", row.id);
 }
 
-const errText = (e: unknown) => (e instanceof evo.EvolutionError || e instanceof Error ? e.message : "Erro inesperado.").slice(0, 300);
+const errText = (e: unknown) => (e instanceof Error ? e.message : "Erro inesperado.").slice(0, 300);
 
 // ---------------------------------------------------------------------------
 // Painel: visão geral
@@ -112,82 +116,93 @@ export async function getWhatsappOverview() {
     .eq("company_id", companyId)
     .order("created_at", { ascending: false })
     .limit(50);
-  const hasKey = row ? Boolean(await readSecret(row.id, "api_key")) : false;
+  const cfg = await zapiConfig(row);
   return {
     canManage: role === "owner" || role === "admin",
     encryptionReady: hasEncryptionKey(),
     siteUrlReady: /^https:\/\//.test(siteUrl()),
-    status: (row?.status ?? "not_configured") as WhatsappStatus,
+    status: (cfg ? (row?.status ?? "configured") : "not_configured") as WhatsappStatus,
     lastError: row?.last_error ?? null,
     lastCheckedAt: row?.last_checked_at ?? null,
-    hasServer: Boolean(row && settingsOf(row).base_url && hasKey),
+    hasAccount: Boolean(cfg),
     settings: settingsOf(row),
     messages: (messages ?? []) as unknown as WhatsappMessageRow[],
   };
 }
 
 // ---------------------------------------------------------------------------
-// Painel: servidor, conexão e preferências (proprietário/administrador)
+// Painel: conta Z-API, conexão e preferências (proprietário/administrador)
 // ---------------------------------------------------------------------------
-const serverSchema = z.object({
-  base_url: z
+const accountSchema = z.object({
+  instance_id: z
     .string()
     .trim()
-    .max(200)
-    .pipe(z.url({ message: "Informe o endereço completo (https://...)" }))
-    .refine((u) => u.startsWith("https://"), "Use um endereço https://"),
-  api_key: z.string().trim().min(8, "Informe a API key do servidor").max(300),
+    .regex(/^[A-Za-z0-9_-]{8,80}$/, "Cole o ID da instância (painel da Z-API → Instâncias)"),
+  token: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_-]{8,120}$/, "Cole o token da instância"),
+  client_token: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_-]{8,120}$/, "Cole o Client-Token (painel da Z-API → Segurança)"),
 });
 
-export async function saveWhatsappServer(input: unknown): Promise<ActionResult> {
+export async function saveZapiAccount(input: unknown): Promise<ActionResult> {
   const { companyId } = await requireRole(["owner", "admin"]);
   if (!hasEncryptionKey()) return { ok: false, error: "Falta configurar INTEGRATIONS_ENCRYPTION_KEY no servidor (veja .env.example)." };
   if (!/^https:\/\//.test(siteUrl())) return { ok: false, error: "Falta configurar NEXT_PUBLIC_SITE_URL com o endereço https do site." };
-  const parsed = serverSchema.safeParse(input);
+  const parsed = accountSchema.safeParse(input);
   if (!parsed.success) return { ok: false, fieldErrors: toFieldErrors(parsed.error.issues) };
-  const baseUrl = parsed.data.base_url.replace(/\/+$/, "");
-  const cfg = { baseUrl, apiKey: parsed.data.api_key, instance: INSTANCE };
+  const cfg: zapi.ZapiConfig = { instanceId: parsed.data.instance_id, token: parsed.data.token, clientToken: parsed.data.client_token };
 
+  let connected: boolean;
   try {
-    await evo.ping(cfg);
+    connected = (await zapi.status(cfg)).connected;
   } catch (e) {
     return { ok: false, error: errText(e) };
   }
 
-  const admin = createAdminClient();
   const current = await loadIntegration(companyId);
-  const config = { ...settingsOf(current), base_url: baseUrl, instance: INSTANCE };
-  const { data: row, error } = await admin
+  const config = { ...settingsOf(current), engine: "zapi", instance_id: cfg.instanceId };
+  const { data: row, error } = await createAdminClient()
     .from("integrations")
-    .upsert({ company_id: companyId, provider: PROVIDER, status: "configured", config, last_error: null }, { onConflict: "company_id,provider" })
+    .upsert(
+      { company_id: companyId, provider: PROVIDER, status: connected ? "connected" : "configured", config, last_error: null, last_checked_at: new Date().toISOString() },
+      { onConflict: "company_id,provider" },
+    )
     .select("id, company_id")
     .single();
   if (error || !row) return { ok: false, error: dbErrorMessage(error) };
 
   try {
     const webhookToken = randomToken();
-    await writeSecret(row, "api_key", parsed.data.api_key);
+    await writeSecret(row, "zapi_token", cfg.token);
+    await writeSecret(row, "zapi_client_token", cfg.clientToken);
     await writeSecret(row, "webhook_token", webhookToken);
-    await evo.ensureInstance(cfg, `${siteUrl()}/api/webhooks/whatsapp?token=${webhookToken}`);
+    await zapi.setReceivedWebhook(cfg, `${siteUrl()}/api/webhooks/whatsapp?token=${webhookToken}`);
   } catch (e) {
     await setStatus(row, "error", errText(e));
     return { ok: false, error: errText(e) };
   }
-  return { ok: true, message: "Servidor conectado. Agora leia o QR Code com o celular da loja." };
+  return {
+    ok: true,
+    message: connected ? "Conta Z-API salva. O WhatsApp já está conectado." : "Conta Z-API salva. Agora leia o QR Code com o celular da loja.",
+  };
 }
 
 export async function startWhatsappConnection(): Promise<ActionResult<{ qr: string | null; pairingCode: string | null; connected: boolean }>> {
   const { companyId } = await requireRole(["owner", "admin"]);
   const row = await loadIntegration(companyId);
-  const cfg = await evolutionConfig(row);
-  if (!row || !cfg) return { ok: false, error: "Configure o servidor do WhatsApp primeiro." };
+  const cfg = await zapiConfig(row);
+  if (!row || !cfg) return { ok: false, error: "Cadastre a conta da Z-API primeiro." };
   try {
-    if ((await evo.connectionState(cfg)) === "open") {
+    const r = await zapi.qrCode(cfg);
+    if (r.connected) {
       await setStatus(row, "connected");
       return { ok: true, data: { qr: null, pairingCode: null, connected: true } };
     }
-    const r = await evo.connect(cfg);
-    return { ok: true, data: { ...r, connected: false } };
+    return { ok: true, data: { qr: r.qr, pairingCode: null, connected: false } };
   } catch (e) {
     return { ok: false, error: errText(e) };
   }
@@ -196,11 +211,10 @@ export async function startWhatsappConnection(): Promise<ActionResult<{ qr: stri
 export async function refreshWhatsappStatus(): Promise<ActionResult<{ status: WhatsappStatus }>> {
   const { companyId } = await requireRole(["owner", "admin", "manager"]);
   const row = await loadIntegration(companyId);
-  const cfg = await evolutionConfig(row);
+  const cfg = await zapiConfig(row);
   if (!row || !cfg) return { ok: true, data: { status: "not_configured" } };
   try {
-    const state = await evo.connectionState(cfg);
-    const status: WhatsappStatus = state === "open" ? "connected" : "disconnected";
+    const status: WhatsappStatus = (await zapi.status(cfg)).connected ? "connected" : "disconnected";
     await setStatus(row, status);
     return { ok: true, data: { status } };
   } catch (e) {
@@ -212,18 +226,18 @@ export async function refreshWhatsappStatus(): Promise<ActionResult<{ status: Wh
 export async function disconnectWhatsapp(): Promise<ActionResult> {
   const { companyId } = await requireRole(["owner", "admin"]);
   const row = await loadIntegration(companyId);
-  const cfg = await evolutionConfig(row);
+  const cfg = await zapiConfig(row);
   if (!row || !cfg) return { ok: false, error: "WhatsApp não configurado." };
   try {
-    await evo.logout(cfg);
+    await zapi.disconnect(cfg);
   } catch (e) {
     return { ok: false, error: errText(e) };
   }
   await setStatus(row, "disconnected");
-  return { ok: true, message: "WhatsApp desconectado. Nenhuma mensagem será enviada até conectar de novo." };
+  return { ok: true, message: "WhatsApp desconectado. Nenhuma mensagem automática sai até conectar de novo." };
 }
 
-export async function removeWhatsappServer(): Promise<ActionResult> {
+export async function removeWhatsappAccount(): Promise<ActionResult> {
   const { companyId } = await requireRole(["owner", "admin"]);
   const row = await loadIntegration(companyId);
   if (!row) return { ok: true };
@@ -231,9 +245,9 @@ export async function removeWhatsappServer(): Promise<ActionResult> {
   await admin.from("integration_secrets").delete().eq("integration_id", row.id);
   await admin
     .from("integrations")
-    .update({ status: "not_configured", config: { ...settingsOf(row), base_url: null }, last_error: null })
+    .update({ status: "not_configured", config: { ...settingsOf(row), instance_id: null }, last_error: null })
     .eq("id", row.id);
-  return { ok: true, message: "Servidor removido e credenciais apagadas." };
+  return { ok: true, message: "Conta removida e credenciais apagadas. Os botões de envio manual continuam funcionando." };
 }
 
 const preferencesSchema = z.object({
@@ -314,14 +328,14 @@ export async function processQueue(opts: { kinds: string[]; limit: number; ids?:
   const { data, error } = await admin.rpc("fn_whatsapp_claim", { p_kinds: opts.kinds, p_limit: opts.limit, p_ids: opts.ids ?? null });
   if (error) return { sent: 0, failed: 0 };
   const messages = (data ?? []) as QueuedMessage[];
-  const configs = new Map<string, { row: IntegrationRow | null; cfg: evo.EvolutionConfig | null }>();
+  const configs = new Map<string, { row: IntegrationRow | null; cfg: zapi.ZapiConfig | null }>();
   let sent = 0;
   let failed = 0;
 
   for (const [index, m] of messages.entries()) {
     if (!configs.has(m.company_id)) {
       const row = await loadIntegration(m.company_id);
-      configs.set(m.company_id, { row, cfg: row?.status === "connected" || m.kind === "test" ? await evolutionConfig(row) : null });
+      configs.set(m.company_id, { row, cfg: row?.status === "connected" || m.kind === "test" ? await zapiConfig(row) : null });
     }
     const { row, cfg } = configs.get(m.company_id)!;
     let text = m.body;
@@ -336,16 +350,19 @@ export async function processQueue(opts: { kinds: string[]; limit: number; ids?:
     }
     if (index > 0 && opts.paceMs) await sleep(opts.paceMs[0] + Math.random() * (opts.paceMs[1] - opts.paceMs[0]));
     try {
-      const r = await evo.sendText(cfg, m.phone, text);
+      const r = await zapi.sendText(cfg, m.phone, text);
       await admin.rpc("fn_whatsapp_mark", { p_message_id: m.id, p_ok: true, p_provider_id: r.id });
       sent++;
     } catch (e) {
       await admin.rpc("fn_whatsapp_mark", { p_message_id: m.id, p_ok: false, p_error: errText(e) });
       failed++;
-      // sem conexão: não tenta as próximas agora (ficam como falha, para reenviar depois)
-      if (row && e instanceof evo.EvolutionError && (e.status === 404 || e.status === undefined)) {
-        await setStatus(row, "error", errText(e));
-        configs.set(m.company_id, { row, cfg: null });
+      // WhatsApp caiu? não tenta as próximas agora (ficam como falha, para reenviar depois)
+      if (row) {
+        const down = await zapi.status(cfg).then((st) => !st.connected).catch(() => true);
+        if (down) {
+          await setStatus(row, "disconnected", errText(e));
+          configs.set(m.company_id, { row, cfg: null });
+        }
       }
     }
   }
