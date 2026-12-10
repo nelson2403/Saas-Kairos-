@@ -323,7 +323,7 @@ Critério: *o proprietário dá acesso a outra pessoa sem mexer no Supabase.*
 1. No Supabase → SQL Editor, executar `20261210000200_store_aroma.sql` e depois `20261211000100_promotions_whatsapp.sql`.
 2. Na Vercel, criar `INTEGRATIONS_ENCRYPTION_KEY` (Production e Preview). Para gerar: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
 3. **Promoções** → Nova promoção: 20% em uma categoria. Na loja, conferir o preço riscado, o selo, o bloco na página inicial e o filtro "Em promoção". Fazer um pedido de teste e conferir no painel que o valor cobrado é o promocional.
-4. **WhatsApp** (Z-API Omni publicada em produção em 10/12/2026): Integrações → informar o ID do canal e a Chave de API (`sk_live_…`) → Conectar com QR Code no celular da loja → Mensagem de teste → fazer um pedido na loja com o seu número → a confirmação chega. Na promoção, "Divulgar no WhatsApp" e responder SAIR de um número de teste.
+4. **WhatsApp** (Z-API Omni publicada em produção em 10/12/2026): Integrações → informar o ID do canal e a Chave de API (`sk_live_…`) → ligar a chave da integração e ler o QR Code (fica num quadro fixo no card; desligar a chave desconecta o celular e volta ao envio manual) no celular da loja → Mensagem de teste → fazer um pedido na loja com o seu número → a confirmação chega. Na promoção, "Divulgar no WhatsApp" e responder SAIR de um número de teste.
 
 ## Decisões registradas
 
