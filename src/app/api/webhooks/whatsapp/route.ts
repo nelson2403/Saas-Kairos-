@@ -3,7 +3,7 @@ import { handleWhatsappWebhook } from "@/modules/whatsapp/webhook";
 
 /**
  * Webhook da Z-API (mensagens recebidas). Validado por token secreto (na URL configurada
- * pelo próprio Kairós) e pelo ID da instância. Não grava o conteúdo das
+ * pelo próprio Kairós, comparado em tempo constante). Não grava o conteúdo das
  * mensagens: só reage a mudança de conexão e a pedidos de "SAIR".
  */
 export async function POST(request: Request) {

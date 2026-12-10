@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { open, safeEqual, type Sealed } from "@/lib/integrations/crypto";
 import { isOptOut, phoneCandidates } from "./domain";
 
-/** Evento da Z-API ("Ao receber", "Ao conectar", "Ao desconectar"). */
+/** Evento do Z-API Omni no formato Z_API (payloadFormat "Z_API"), igual ao da Z-API clássica. */
 type Payload = {
   type?: string;
   instanceId?: string;
@@ -20,10 +20,10 @@ export async function handleWhatsappWebhook(token: string, raw: unknown): Promis
   const admin = createAdminClient();
   const { data: integrations } = await admin
     .from("integrations")
-    .select("id, company_id, status, config, secret:integration_secrets(name, ciphertext, iv, auth_tag)")
+    .select("id, company_id, status, secret:integration_secrets(name, ciphertext, iv, auth_tag)")
     .eq("provider", "whatsapp_evolution");
 
-  type Row = { id: string; company_id: string; status: string; config: { instance_id?: string }; secret: (Sealed & { name: string })[] };
+  type Row = { id: string; company_id: string; status: string; secret: (Sealed & { name: string })[] };
   const match = ((integrations ?? []) as unknown as Row[]).find((row) => {
     const s = row.secret.find((x) => x.name === "webhook_token");
     if (!s) return false;
@@ -36,8 +36,6 @@ export async function handleWhatsappWebhook(token: string, raw: unknown): Promis
   if (!match) return 401;
 
   const p = (raw ?? {}) as Payload;
-  // evento de outra instância (token vazado ou instância trocada): ignora
-  if (p.instanceId && match.config.instance_id && p.instanceId !== match.config.instance_id) return 200;
   const type = (p.type ?? "").toLowerCase();
 
   if (type.includes("disconnected") || type.includes("connected")) {

@@ -42,7 +42,7 @@ export function ServerForm({ disabled }: { disabled: boolean }) {
         setErrors({});
         setFeedback(null);
         start(async () => {
-          const r = await saveServerAction({ instance_id: f.get("instance_id"), token: f.get("token"), client_token: f.get("client_token") });
+          const r = await saveServerAction({ channel_id: f.get("channel_id"), secret_key: f.get("secret_key") });
           if (!r.ok) {
             setErrors(r.fieldErrors ?? {});
             setFeedback(r.error ? { ok: false, text: r.error } : null);
@@ -54,19 +54,16 @@ export function ServerForm({ disabled }: { disabled: boolean }) {
       }}
     >
       <p className="text-sm text-muted-foreground">
-        Para o envio automático, conecte uma instância da <strong>Z-API</strong> (z-api.io). No painel da Z-API, copie o{" "}
-        <strong>ID da instância</strong> e o <strong>token</strong> (ícones de copiar na linha da conexão). O Client-Token só é necessário em
-        contas antigas que o exigem. O Kairós confere os dados e configura sozinho o aviso de respostas (para o “SAIR”).
+        Para o envio automático, conecte um canal de WhatsApp Web da <strong>Z-API Omni</strong>. No painel da Z-API, copie o{" "}
+        <strong>ID do canal</strong> (Conexões → Detalhes) e a <strong>Chave de API</strong> (Segurança → Credenciais da API, começa com{" "}
+        <code>sk_</code>). O Kairós confere os dados e tenta configurar sozinho o aviso de respostas (para o “SAIR”).
       </p>
-      <fieldset disabled={disabled || pending} className="grid gap-4 md:grid-cols-3">
-        <Field label="ID da instância" htmlFor="instance_id" error={errors.instance_id}>
-          <Input id="instance_id" name="instance_id" autoComplete="off" spellCheck={false} />
+      <fieldset disabled={disabled || pending} className="grid gap-4 md:grid-cols-2">
+        <Field label="ID do canal" htmlFor="channel_id" error={errors.channel_id}>
+          <Input id="channel_id" name="channel_id" autoComplete="off" spellCheck={false} />
         </Field>
-        <Field label="Token da instância" htmlFor="token" error={errors.token} hint="Guardado criptografado.">
-          <Input id="token" name="token" type="password" autoComplete="off" />
-        </Field>
-        <Field label="Client-Token (opcional)" htmlFor="client_token" error={errors.client_token} hint="Deixe em branco se a sua conta não tiver.">
-          <Input id="client_token" name="client_token" type="password" autoComplete="off" />
+        <Field label="Chave de API (sk_…)" htmlFor="secret_key" error={errors.secret_key} hint="Guardada criptografada; não é mostrada de novo.">
+          <Input id="secret_key" name="secret_key" type="password" autoComplete="off" spellCheck={false} />
         </Field>
       </fieldset>
       <Button type="submit" disabled={disabled || pending}>
@@ -132,7 +129,7 @@ export function WhatsappConnection({
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Z-API · instância <span className="text-foreground">{instanceId.slice(0, 6)}…</span>
+        Z-API Omni · canal <span className="text-foreground">{instanceId.slice(0, 6)}…</span>
         {lastCheckedAt && ` · conferido em ${new Date(lastCheckedAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`}
       </p>
       {lastError && status !== "connected" && <p className="text-sm text-danger">Último erro: {lastError}</p>}

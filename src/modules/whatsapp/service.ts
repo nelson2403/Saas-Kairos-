@@ -79,10 +79,10 @@ async function writeSecret(row: { id: string; company_id: string }, name: string
 
 async function zapiConfig(row: IntegrationRow | null): Promise<zapi.ZapiConfig | null> {
   if (!row) return null;
-  const instanceId = settingsOf(row).instance_id;
-  if (!instanceId) return null;
-  const [token, clientToken] = await Promise.all([readSecret(row.id, "zapi_token"), readSecret(row.id, "zapi_client_token")]);
-  return token ? { instanceId, token, clientToken: clientToken ?? null } : null;
+  const channelId = settingsOf(row).instance_id;
+  if (!channelId) return null;
+  const secretKey = await readSecret(row.id, "omni_secret_key");
+  return secretKey ? { channelId, secretKey } : null;
 }
 
 async function setStatus(row: { id: string }, status: WhatsappStatus, lastError: string | null = null) {
@@ -134,20 +134,14 @@ export async function getWhatsappOverview() {
 // Painel: conta Z-API, conexão e preferências (proprietário/administrador)
 // ---------------------------------------------------------------------------
 const accountSchema = z.object({
-  instance_id: z
+  channel_id: z
     .string()
     .trim()
-    .regex(/^[A-Za-z0-9_-]{8,80}$/, "Cole o ID da instância (painel da Z-API → Instâncias)"),
-  token: z
+    .regex(/^[A-Za-z0-9_-]{8,80}$/, "Cole o ID do canal (Conexões → Detalhes → ID do canal)"),
+  secret_key: z
     .string()
     .trim()
-    .regex(/^[A-Za-z0-9_-]{8,120}$/, "Cole o token da instância"),
-  client_token: z
-    .string()
-    .trim()
-    .optional()
-    .transform((v) => v || null)
-    .refine((v) => v === null || /^[A-Za-z0-9_-]{8,120}$/.test(v), "Client-Token inválido"),
+    .regex(/^sk_[a-z0-9_]{8,200}$/, "Cole a Chave de API (Segurança → Credenciais da API; começa com sk_)"),
 });
 
 export async function saveZapiAccount(input: unknown): Promise<ActionResult> {
@@ -156,7 +150,7 @@ export async function saveZapiAccount(input: unknown): Promise<ActionResult> {
   if (!/^https:\/\//.test(siteUrl())) return { ok: false, error: "Falta configurar NEXT_PUBLIC_SITE_URL com o endereço https do site." };
   const parsed = accountSchema.safeParse(input);
   if (!parsed.success) return { ok: false, fieldErrors: toFieldErrors(parsed.error.issues) };
-  const cfg: zapi.ZapiConfig = { instanceId: parsed.data.instance_id, token: parsed.data.token, clientToken: parsed.data.client_token };
+  const cfg: zapi.ZapiConfig = { channelId: parsed.data.channel_id, secretKey: parsed.data.secret_key };
 
   let connected: boolean;
   try {
@@ -166,7 +160,7 @@ export async function saveZapiAccount(input: unknown): Promise<ActionResult> {
   }
 
   const current = await loadIntegration(companyId);
-  const config = { ...settingsOf(current), engine: "zapi", instance_id: cfg.instanceId };
+  const config = { ...settingsOf(current), engine: "zapi", instance_id: cfg.channelId };
   const { data: row, error } = await createAdminClient()
     .from("integrations")
     .upsert(
@@ -177,20 +171,24 @@ export async function saveZapiAccount(input: unknown): Promise<ActionResult> {
     .single();
   if (error || !row) return { ok: false, error: dbErrorMessage(error) };
 
+  const webhookToken = randomToken();
   try {
-    const webhookToken = randomToken();
-    await writeSecret(row, "zapi_token", cfg.token);
-    if (cfg.clientToken) await writeSecret(row, "zapi_client_token", cfg.clientToken);
-    else await createAdminClient().from("integration_secrets").delete().eq("integration_id", row.id).eq("name", "zapi_client_token");
+    await writeSecret(row, "omni_secret_key", cfg.secretKey);
     await writeSecret(row, "webhook_token", webhookToken);
-    await zapi.setReceivedWebhook(cfg, `${siteUrl()}/api/webhooks/whatsapp?token=${webhookToken}`);
   } catch (e) {
     await setStatus(row, "error", errText(e));
     return { ok: false, error: errText(e) };
   }
+  // aviso de respostas (SAIR): opcional; algumas contas da Z-API não liberam webhooks pela API
+  let webhookNote = "";
+  try {
+    await zapi.createWebhook(cfg, `${siteUrl()}/api/webhooks/whatsapp?token=${webhookToken}`);
+  } catch {
+    webhookNote = " (o aviso automático de “SAIR” não pôde ser ativado nesta conta; desmarque à mão quem pedir para sair)";
+  }
   return {
     ok: true,
-    message: connected ? "Conta Z-API salva. O WhatsApp já está conectado." : "Conta Z-API salva. Agora leia o QR Code com o celular da loja.",
+    message: (connected ? "Conta Z-API salva. O WhatsApp já está conectado." : "Conta Z-API salva. Agora leia o QR Code com o celular da loja.") + webhookNote,
   };
 }
 
