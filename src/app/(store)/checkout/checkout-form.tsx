@@ -87,7 +87,7 @@ export function CheckoutForm({ settings }: { settings: StoreSettings }) {
           <Field label="E-mail" htmlFor="email" error={errors.email}>
             <Input id="email" name="email" type="email" required maxLength={254} autoComplete="email" />
           </Field>
-          <Field label="WhatsApp (com DDD)" htmlFor="phone" error={errors.phone}>
+          <Field label="WhatsApp (com DDD)" htmlFor="phone" error={errors.phone} hint="A confirmação do pedido chega neste WhatsApp.">
             <Input id="phone" name="phone" type="tel" inputMode="tel" required maxLength={20} autoComplete="tel" />
           </Field>
           <Field label="CPF (opcional)" htmlFor="document" error={errors.document} hint="Só se precisar de nota fiscal.">
@@ -174,7 +174,7 @@ export function CheckoutForm({ settings }: { settings: StoreSettings }) {
           <FieldError message={errors.privacy} />
           <label className="flex items-start gap-3">
             <input type="checkbox" name="whatsapp_opt_in" className="mt-0.5 size-4 accent-tinta" />
-            <span>Quero receber atualizações do pedido e novidades pelo WhatsApp (opcional).</span>
+            <span>Quero receber novidades e promoções pelo WhatsApp (opcional). Para sair, é só responder SAIR.</span>
           </label>
           <label className="flex items-start gap-3">
             <input type="checkbox" name="marketing_opt_in" className="mt-0.5 size-4 accent-tinta" />

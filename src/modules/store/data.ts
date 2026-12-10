@@ -2,7 +2,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/env";
-import type { StoreProductCard, StoreProductDetail, StoreSettings } from "./domain";
+import type { StoreProductCard, StoreProductDetail, StorePromotion, StoreSettings } from "./domain";
 
 /**
  * Leituras públicas da loja (cache curto, invalidado pela tag "store" quando
@@ -13,6 +13,7 @@ export const STORE_TAG = "store";
 export const PAGE_SIZE = 24;
 
 const num = (v: unknown) => Number(v ?? 0);
+const numOrNull = (v: unknown) => (v == null ? null : Number(v));
 
 export async function getStoreSettings(): Promise<StoreSettings | null> {
   "use cache";
@@ -45,7 +46,7 @@ export async function getStoreCategories() {
   return (data ?? []) as { id: string; name: string; parent_id: string | null; products: number }[];
 }
 
-export async function getStoreProducts(opts: { category?: string | null; q?: string | null; page?: number } = {}) {
+export async function getStoreProducts(opts: { category?: string | null; q?: string | null; page?: number; onSale?: boolean } = {}) {
   "use cache";
   cacheLife("minutes");
   cacheTag(STORE_TAG);
@@ -56,6 +57,7 @@ export async function getStoreProducts(opts: { category?: string | null; q?: str
     p_search: opts.q || null,
     p_limit: PAGE_SIZE,
     p_offset: (page - 1) * PAGE_SIZE,
+    ...(opts.onSale ? { p_on_sale: true } : {}),
   });
   if (error) {
     // Sem a migration da loja ou banco indisponível: a loja aparece como "em breve", sem derrubar a página.
@@ -64,7 +66,7 @@ export async function getStoreProducts(opts: { category?: string | null; q?: str
   }
   const rows = (data ?? []) as (StoreProductCard & { total: number })[];
   return {
-    products: rows.map((r) => ({ ...r, price: num(r.price), available: num(r.available) })) as StoreProductCard[],
+    products: rows.map((r) => ({ ...r, price: num(r.price), original_price: numOrNull(r.original_price), available: num(r.available) })) as StoreProductCard[],
     total: rows.length ? num(rows[0].total) : 0,
     page,
   };
@@ -78,7 +80,18 @@ export async function getStoreProduct(slug: string): Promise<StoreProductDetail 
   const { data, error } = await createPublicClient().rpc("store_product", { p_slug: slug });
   if (error || !data) return null;
   const p = data as StoreProductDetail;
-  return { ...p, aroma: p.aroma ?? null, price: num(p.price), available: num(p.available) };
+  return { ...p, aroma: p.aroma ?? null, price: num(p.price), original_price: numOrNull(p.original_price), promotion: p.promotion ?? null, available: num(p.available) };
+}
+
+/** Promoções vigentes (destaque na página inicial). */
+export async function getStorePromotions(): Promise<StorePromotion[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(STORE_TAG);
+  if (!isSupabaseConfigured()) return [];
+  const { data, error } = await createPublicClient().rpc("store_promotions");
+  if (error) return [];
+  return ((data ?? []) as StorePromotion[]).map((p) => ({ ...p, discount_value: num(p.discount_value) }));
 }
 
 /** Todos os slugs públicos (sitemap). */

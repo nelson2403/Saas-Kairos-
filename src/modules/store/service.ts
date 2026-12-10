@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createPublicClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
@@ -7,6 +8,7 @@ import { requireRole } from "@/lib/auth/dal";
 import { dbErrorMessage, toFieldErrors, type ActionResult } from "@/lib/action-result";
 import type { StoreSettings } from "./domain";
 import { checkoutSchema, storeSettingsSchema } from "./schemas";
+import { sendOrderConfirmations } from "@/modules/whatsapp/service";
 
 /** Hash do IP (LGPD: o IP em si não é guardado). */
 function clientKey(ip: string) {
@@ -23,7 +25,7 @@ export async function expireReservations() {
   }
 }
 
-export type QuoteLine = { id: string; slug: string; name: string; price: number; image_path: string | null; available: number };
+export type QuoteLine = { id: string; slug: string; name: string; price: number; original_price: number | null; image_path: string | null; available: number };
 
 /** Preços e disponibilidade atuais para o carrinho (sem cache). */
 export async function quoteCart(ids: string[]): Promise<QuoteLine[]> {
@@ -32,7 +34,7 @@ export async function quoteCart(ids: string[]): Promise<QuoteLine[]> {
   await expireReservations();
   const { data, error } = await createPublicClient().rpc("store_quote", { p_product_ids: valid });
   if (error) throw new Error("Não foi possível atualizar o carrinho.");
-  return ((data ?? []) as QuoteLine[]).map((l) => ({ ...l, price: Number(l.price), available: Number(l.available) }));
+  return ((data ?? []) as QuoteLine[]).map((l) => ({ ...l, price: Number(l.price), original_price: l.original_price == null ? null : Number(l.original_price), available: Number(l.available) }));
 }
 
 export type CheckoutResult =
@@ -67,7 +69,9 @@ export async function placeOrder(input: unknown, ip: string): Promise<CheckoutRe
     p_notes: v.notes || null,
   });
   if (error) return { ok: false, error: dbErrorMessage(error, "Não foi possível concluir o pedido. Tente novamente.") };
-  const r = data as { public_token: string; number: number };
+  const r = data as { public_token: string; number: number; duplicate?: boolean };
+  // confirmação pelo WhatsApp depois da resposta (a fila evita mensagem repetida)
+  if (!r.duplicate) after(sendOrderConfirmations);
   return { ok: true, token: r.public_token, number: r.number };
 }
 

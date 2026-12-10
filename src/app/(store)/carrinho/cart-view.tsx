@@ -8,6 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { formatMoney } from "@/modules/inventory/domain";
 import { productImageUrl } from "@/modules/inventory/images";
 import { MAX_QTY_PER_ITEM } from "@/modules/store/domain";
+import { Price } from "@/components/store/price";
 
 export function CartView() {
   const { cart, items, loading, error, subtotal, problems, ready } = useQuote();
@@ -44,7 +45,11 @@ export function CartView() {
                 ) : (
                   <p className="text-muted-foreground">{ready ? "Produto indisponível" : "Carregando…"}</p>
                 )}
-                {info && <p className="text-sm tabular-nums text-muted-foreground">{formatMoney(info.price)} cada</p>}
+                {info && (
+                  <p className="text-sm text-muted-foreground">
+                    <Price price={info.price} original={info.original_price} /> cada
+                  </p>
+                )}
                 {unavailable && <p className="text-sm text-danger">Não está mais disponível. Remova para continuar.</p>}
                 {limited && <p className="text-sm text-warning">Só restam {Math.floor(info.available)}. Ajuste a quantidade.</p>}
                 <div className="flex items-center gap-2 pt-1">

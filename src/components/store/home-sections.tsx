@@ -5,8 +5,9 @@ import { ProductCard } from "@/components/store/product-card";
 import { Scheduled } from "@/components/store/scheduled";
 import { StoreLogo } from "@/components/store/storefront-chrome";
 import { buttonVariants } from "@/components/ui/button";
-import { getStoreCategories, getStoreProducts } from "@/modules/store/data";
-import type { StoreSettings } from "@/modules/store/domain";
+import { getStoreCategories, getStoreProducts, getStorePromotions } from "@/modules/store/data";
+import type { StorePromotion, StoreSettings } from "@/modules/store/domain";
+import { formatMoney } from "@/modules/inventory/domain";
 import { storeAssetUrl } from "@/modules/storefront/assets";
 import type { Section, Storefront } from "@/modules/storefront/schema";
 
@@ -14,13 +15,53 @@ import type { Section, Storefront } from "@/modules/storefront/schema";
 export async function HomeSections({ config, settings }: { config: Storefront; settings: StoreSettings | null }) {
   const open = !!settings?.enabled;
   const sections = config.sections.filter((s) => s.visible);
-  const [categories] = await Promise.all([getStoreCategories()]);
+  const [categories, promotions] = await Promise.all([getStoreCategories(), open ? getStorePromotions() : Promise.resolve([])]);
   const rendered = await Promise.all(sections.map((s, i) => renderSection(s, i, config, open, categories)));
+  // promoções vigentes logo depois da primeira seção (normalmente o banner principal)
+  if (promotions.length) rendered.splice(Math.min(1, rendered.length), 0, <Promotions key="promocoes" promotions={promotions} />);
   return (
     <main className="space-y-16 pb-8">
       {rendered}
       {!open && <p className="mx-auto max-w-md px-4 text-center text-sm text-muted-foreground">Nossa loja online está sendo preparada com cuidado. Em breve.</p>}
     </main>
+  );
+}
+
+const until = (iso: string | null) => (iso ? ` · até ${new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : "");
+
+/** Destaque das promoções vigentes com alguns produtos em oferta. */
+async function Promotions({ promotions }: { promotions: StorePromotion[] }) {
+  const { products } = await getStoreProducts({ onSale: true, page: 1 });
+  if (!products.length) return null;
+  return (
+    <section className="mx-auto max-w-6xl px-4 md:px-6" aria-labelledby="promocoes-titulo">
+      <div className="rounded-lg border border-border bg-linho/60 p-6 md:p-8">
+        <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Promoção</p>
+        <h2 id="promocoes-titulo" className="mt-1 font-display text-3xl">
+          {promotions.length === 1 ? promotions[0].name : "Promoções da semana"}
+        </h2>
+        <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
+          {promotions.map((p) => (
+            <li key={p.id}>
+              {promotions.length > 1 && <strong className="font-medium text-foreground">{p.name}: </strong>}
+              {p.discount_type === "percent" ? `${p.discount_value}% de desconto` : `${formatMoney(p.discount_value)} de desconto`}
+              {until(p.ends_at)}
+              {p.description && <span className="block">{p.description}</span>}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4">
+          {products.slice(0, 4).map((p) => (
+            <ProductCard key={p.id} product={p} />
+          ))}
+        </div>
+        <div className="mt-8 text-center">
+          <Link href="/produtos?promocao=1" className={buttonVariants({ variant: "outline" })}>
+            Ver tudo em promoção
+          </Link>
+        </div>
+      </div>
+    </section>
   );
 }
 

@@ -18,6 +18,7 @@ export type StoreProductCard = {
   slug: string;
   name: string;
   price: number;
+  original_price: number | null;
   category_id: string | null;
   category_name: string | null;
   image_path: string | null;
@@ -31,6 +32,8 @@ export type StoreProductDetail = {
   aroma: string | null;
   description: string | null;
   price: number;
+  original_price: number | null;
+  promotion: { id: string; name: string; ends_at: string | null } | null;
   sku: string | null;
   unit: string;
   category: { id: string; name: string } | null;
@@ -38,6 +41,21 @@ export type StoreProductDetail = {
   images: { path: string; alt: string | null }[];
   updated_at: string;
 };
+
+export type StorePromotion = {
+  id: string;
+  name: string;
+  description: string | null;
+  discount_type: "percent" | "amount";
+  discount_value: number;
+  ends_at: string | null;
+};
+
+/** Selo de desconto ("-20%"), calculado do preço original e do promocional. */
+export function discountBadge(price: number, original: number | null | undefined): string | null {
+  if (!original || original <= price) return null;
+  return `-${Math.round((1 - price / original) * 100)}%`;
+}
 
 export type CartLine = { id: string; qty: number };
 export const CART_STORAGE_KEY = "kairos-cart-v1";

@@ -28,24 +28,31 @@ async function Catalog({ searchParams }: { searchParams: PageProps<"/produtos">[
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.slice(0, 80) : "";
   const categoria = typeof sp.categoria === "string" && /^[0-9a-f-]{36}$/.test(sp.categoria) ? sp.categoria : "";
+  const promocao = sp.promocao === "1" ? "1" : "";
   const page = Math.max(1, Number(sp.pagina) || 1);
   const [settings, categories, { products, total }] = await Promise.all([
     getStoreSettings(),
     getStoreCategories(),
-    getStoreProducts({ category: categoria || null, q: q || null, page }),
+    getStoreProducts({ category: categoria || null, q: q || null, page, onSale: !!promocao }),
   ]);
   if (!settings?.enabled) {
     return <p className="text-muted-foreground">A loja não está recebendo pedidos no momento. Volte em breve.</p>;
   }
   const pages = Math.ceil(total / PAGE_SIZE);
-  const href = (params: Record<string, string>) => `/produtos?${new URLSearchParams(Object.entries({ q, categoria, ...params }).filter(([, v]) => v))}`;
+  const href = (params: Record<string, string>) => `/produtos?${new URLSearchParams(Object.entries({ q, categoria, promocao, ...params }).filter(([, v]) => v))}`;
 
   return (
     <>
       <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <nav aria-label="Categorias" className="flex flex-wrap gap-2">
-          <Link href={href({ categoria: "", pagina: "" })} className={`rounded-full border px-4 py-1.5 text-sm ${!categoria ? "border-foreground" : "border-border hover:bg-muted"}`}>
+          <Link href={href({ categoria: "", promocao: "", pagina: "" })} className={`rounded-full border px-4 py-1.5 text-sm ${!categoria && !promocao ? "border-foreground" : "border-border hover:bg-muted"}`}>
             Todos
+          </Link>
+          <Link
+            href={href({ promocao: promocao ? "" : "1", pagina: "" })}
+            className={`rounded-full border px-4 py-1.5 text-sm ${promocao ? "border-foreground" : "border-border hover:bg-muted"}`}
+          >
+            Em promoção
           </Link>
           {categories.map((c) => (
             <Link
@@ -59,6 +66,7 @@ async function Catalog({ searchParams }: { searchParams: PageProps<"/produtos">[
         </nav>
         <form role="search" className="flex gap-2" action="/produtos">
           {categoria && <input type="hidden" name="categoria" value={categoria} />}
+          {promocao && <input type="hidden" name="promocao" value="1" />}
           <Input name="q" type="search" defaultValue={q} placeholder="Buscar produto ou aroma" aria-label="Buscar produto ou aroma" className="md:w-64" />
           <button type="submit" className={buttonVariants({ variant: "secondary" })}>
             Buscar
@@ -67,7 +75,7 @@ async function Catalog({ searchParams }: { searchParams: PageProps<"/produtos">[
       </div>
 
       {products.length === 0 ? (
-        <p className="text-muted-foreground">Nenhum produto encontrado.</p>
+        <p className="text-muted-foreground">{promocao ? "Nenhum produto em promoção no momento." : "Nenhum produto encontrado."}</p>
       ) : (
         <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4">
           {products.map((p, i) => (

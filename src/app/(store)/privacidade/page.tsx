@@ -29,7 +29,7 @@ async function Policy() {
 
       <h2>Quais dados coletamos</h2>
       <ul>
-        <li>Nome, e-mail e WhatsApp, para identificar o pedido e falar com você sobre ele.</li>
+        <li>Nome, e-mail e WhatsApp, para identificar o pedido e falar com você sobre ele (incluindo a confirmação do pedido pelo WhatsApp).</li>
         <li>CPF, somente se você informar (para emissão de nota fiscal).</li>
         <li>Endereço, somente quando você escolhe entrega.</li>
         <li>Os produtos e valores de cada pedido.</li>
@@ -43,7 +43,7 @@ async function Policy() {
       <ul>
         <li>Processar, cobrar e entregar o seu pedido (execução de contrato).</li>
         <li>Cumprir obrigações legais e fiscais.</li>
-        <li>Enviar novidades e promoções, apenas se você autorizar (consentimento). Você pode cancelar quando quiser.</li>
+        <li>Enviar novidades e promoções, apenas se você autorizar (consentimento). Você pode cancelar quando quiser; pelo WhatsApp, basta responder SAIR.</li>
       </ul>
 
       <h2>Com quem compartilhamos</h2>

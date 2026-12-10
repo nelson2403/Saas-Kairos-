@@ -3,7 +3,7 @@
 Estados: **Não iniciado · Em desenvolvimento · Implementado · Testado · Concluído · Bloqueado**
 Uma fase só é **Concluída** quando o critério de aceite é atendido no ambiente de teste.
 
-Última atualização: 10/12/2026
+Última atualização: 11/12/2026
 
 ## Resumo
 
@@ -19,7 +19,7 @@ Uma fase só é **Concluída** quando o critério de aceite é atendido no ambie
 | 7 — Personalização da loja | **Concluído** (aceito pelo usuário) | Publicado em produção |
 | Equipe (acessos) | **Testado** (publicado em produção; aguardando validação) | Migration aplicada em 01/12 |
 | 8 — Asaas | Não iniciado | Depende de conta Asaas (sandbox) |
-| 9 — WhatsApp / Evolution API | Não iniciado | Depende de servidor Evolution API |
+| 9 — WhatsApp + Promoções | **Implementado e testado** (branch `fase-9-whatsapp-promocoes`) | Promoções funcionam sem dependências. O WhatsApp está pronto, mas **não foi testado com um servidor Evolution real** (o usuário ainda não tem um): não está concluído |
 | 10 — PWA avançada e finalização | Não iniciado | |
 
 ## Dependências externas em aberto
@@ -38,6 +38,9 @@ Uma fase só é **Concluída** quando o critério de aceite é atendido no ambie
 | Variável `CRON_SECRET` na Vercel (e conferir `SUPABASE_SECRET_KEY` e `NEXT_PUBLIC_SITE_URL` = endereço público) | Expiração diária de reservas; checkout; sitemap/SEO | dev |
 | Revisão da Política de Privacidade (`/privacidade`) pela proprietária | Publicação da loja | Kairós |
 | Aparelho Android e iPhone para teste de instalação | Pendência da Fase 1 | Kairós |
+| Servidor Evolution API (VPS própria ou provedor) com endereço https e API key | Envio real de WhatsApp (Fase 9) | dev/Kairós |
+| Variável `INTEGRATIONS_ENCRYPTION_KEY` na Vercel (Production e Preview) | Guardar a API key do WhatsApp | dev |
+| Migrations `20261210000200_store_aroma.sql` e `20261211000100_promotions_whatsapp.sql` | Aroma na loja, promoções e WhatsApp | dev |
 | ~~Migration da Equipe~~ | — | aplicada em 01/12 |
 | ~~Migration de categorias de matérias-primas e aroma~~ | — | aplicada em 10/12 |
 | Transferir a propriedade do sistema para o responsável da Kairós (hoje o proprietário é a conta do desenvolvedor) | Entrega | Kairós / dev — Equipe → Tornar proprietário |
@@ -57,7 +60,7 @@ Critério: *aplicação publicada em ambiente de teste, com login funcional, ban
 | Onboarding da empresa (primeiro acesso → proprietário) | Implementado | `src/app/onboarding/*`, `src/modules/company/*` | função SQL testada | teste ponta a ponta exige Supabase |
 | Configurações → Empresa (edição persistida, validação de CPF/CNPJ) | Implementado | `src/app/admin/configuracoes/*` | 3 testes de validação de documento | teste ponta a ponta exige Supabase |
 | Layout do painel: menu lateral, barra superior, navegação inferior (Início, Estoque, Produção, Pedidos, Mais) | Implementado | `src/app/admin/layout.tsx`, `src/components/layout/*`, `src/config/modules.ts` | build | inspeção visual exige login |
-| Páginas de status de módulos futuros (sem telas falsas) | Implementado | `src/app/admin/[modulo]/page.tsx` | build (15 rotas pré-renderizadas) | — |
+| Páginas de status de módulos futuros (sem telas falsas) | Removido na Fase 9 | (rota `[modulo]` apagada: todos os módulos do menu já existem) | — | — |
 | Manifest (nome, ícones, standalone, atalhos) | Testado | `src/app/manifest.ts` | servido em `/manifest.webmanifest` | — |
 | Ícones (192, 512, maskable, Apple, favicon, badge) | Implementado | `public/icons/*`, `scripts/generate-icons.mjs` | gerados e conferidos | provisórios até a logo |
 | Service Worker (cache de assets, fallback offline, atualização controlada, limpeza no logout, push) | Testado | `public/sw.js`, `src/components/pwa/service-worker.tsx` | Edge real: registro, controle da página, conteúdo dos caches, fallback offline | — |
@@ -292,6 +295,34 @@ Critério: *o proprietário dá acesso a outra pessoa sem mexer no Supabase.*
 2. Matérias-primas → **Categorias**: criar "Ceras" e "Essências"; editar uma matéria-prima e escolher a categoria; filtrar a lista por categoria.
 3. Produtos → editar um produto: Categoria, Produto e Aroma (ex.: Chá branco); conferir as colunas da lista e a busca por "chá".
 4. Executar `20261210000200_store_aroma.sql`; abrir na loja um produto com aroma (aparece abaixo do nome) e buscar "chá" em /produtos.
+
+## Fase 9 — WhatsApp (Evolution API) e Promoções
+
+| Funcionalidade | Status | Arquivos | Testes | Pendências |
+|---|---|---|---|---|
+| Promoções: % (até 90%) ou R$, para toda a loja, uma categoria (com subcategorias) ou produtos escolhidos; início/fim em horário de Brasília; pausar sem excluir | Testado | `supabase/migrations/20261211000100_promotions_whatsapp.sql`, `src/modules/promotions/*`, `src/app/admin/promocoes/*` | 3 testes de banco + 3 de domínio | — |
+| Preço promocional calculado só no banco (`private.promo_price`): catálogo, carrinho e **checkout cobram o mesmo valor**; vale o melhor desconto; desconto que zeraria o preço é ignorado; item do pedido guarda a promoção | Testado | `create_order`, `store_products`, `store_product`, `store_quote` | checkout com promoção, melhor desconto, categoria pai, encerrada/futura/inativa | promoções não se aplicam às vendas do painel (preço digitado) |
+| Loja: preço original riscado, selo "-20%", nome e validade da promoção na página do produto, bloco de promoções na página inicial, filtro "Em promoção" | Implementado | `src/components/store/price.tsx`, `home-sections.tsx`, `(store)/produtos` | build | — |
+| Fila de mensagens do WhatsApp com chave única por motivo (pedido, promoção+telefone): **nunca envia duplicado**; envio separado com `for update skip locked`; envio interrompido vira falha (não reenvia sozinho) | Testado | migration (`whatsapp_messages`, `fn_whatsapp_claim`, `fn_whatsapp_mark`) | 2 chamadas simultâneas não pegam a mesma mensagem; resultado não muda depois de enviada | — |
+| Confirmação de pedido da loja: entra na fila na mesma transação do pedido (se conectado e ativado) e é enviada logo após a resposta ao cliente; texto editável com variáveis; expira em 24 h | Testado (banco) / **não testado com servidor real** | trigger `orders_whatsapp_enqueue`, `src/modules/whatsapp/*` | entra 1 vez; não entra desconectado ou desativado; 2 testes de texto | servidor Evolution |
+| Divulgação de promoção: só para clientes com autorização de WhatsApp (conferida de novo na hora do envio), uma vez por cliente, com "responda SAIR" automático; envio em lotes espaçados (4–9 s) com barra de progresso, pausar e continuar | Testado (banco) / **não testado com servidor real** | `fn_whatsapp_enqueue_promotion`, `src/app/admin/promocoes/campaign.tsx` | só autorizados, sem repetição, papel | servidor Evolution |
+| Cliente responde SAIR (ou PARAR/STOP/CANCELAR): perde a autorização de WhatsApp (registrado no histórico de consentimentos com origem "whatsapp") e as mensagens pendentes não saem | Testado (banco e domínio) | webhook `/api/webhooks/whatsapp`, `fn_whatsapp_opt_out` | opt-out, número com e sem o 9 | servidor Evolution |
+| Integrações → WhatsApp: servidor (endereço + API key **criptografada AES-256-GCM**), QR Code ou código de pareamento (**nunca gravado**), status, desconectar, remover, mensagem de teste, histórico com telefone mascarado e "Reenviar" | Implementado | `src/app/admin/integracoes/*`, `src/lib/integrations/{crypto,evolution}.ts` | 3 testes de criptografia; webhook recusa token inválido (401) | servidor Evolution |
+| Webhook validado por token aleatório (comparação em tempo constante) e nome da instância; não grava o conteúdo das mensagens | Implementado | `src/modules/whatsapp/webhook.ts` | smoke test (401) | — |
+| LGPD: anonimizar o cliente apaga telefone e texto das mensagens; checkout e política de privacidade explicam a confirmação pelo WhatsApp e o "SAIR" | Testado | trigger `customers_whatsapp_forget`, `checkout-form.tsx`, `privacidade` | 1 teste | revisão da política pela proprietária |
+
+### Limitações conhecidas
+
+- A Evolution API usa o WhatsApp Web (não é a API oficial da Meta). A conexão pode cair e o WhatsApp pode restringir números que enviam muitas mensagens. Por isso as divulgações são espaçadas e só vão para quem autorizou.
+- A divulgação envia enquanto a tela da promoção estiver aberta (funciona em qualquer plano da Vercel, sem tarefa em segundo plano). Fechou a tela: clique em "Continuar envio".
+- Feito sobre a Evolution API v2 (`/instance/create`, `/instance/connect`, `/message/sendText`, `/webhook/set`). Só foi testado com respostas simuladas. O primeiro teste real pode exigir ajustes.
+
+### Como validar a Fase 9
+
+1. No Supabase → SQL Editor, executar `20261210000200_store_aroma.sql` e depois `20261211000100_promotions_whatsapp.sql`.
+2. Na Vercel, criar `INTEGRATIONS_ENCRYPTION_KEY` (Production e Preview). Para gerar: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
+3. **Promoções** → Nova promoção: 20% em uma categoria. Na loja, conferir o preço riscado, o selo, o bloco na página inicial e o filtro "Em promoção". Fazer um pedido de teste e conferir no painel que o valor cobrado é o promocional.
+4. **WhatsApp** (quando houver servidor): Integrações → informar o endereço e a API key → Conectar com QR Code no celular da loja → Mensagem de teste → fazer um pedido na loja com o seu número → a confirmação chega. Na promoção, "Divulgar no WhatsApp" e responder SAIR de um número de teste.
 
 ## Decisões registradas
 

@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/card";
 import { formatMoney } from "@/modules/inventory/domain";
 import { productImageUrl } from "@/modules/inventory/images";
 import { getStoreProduct, getStoreSettings } from "@/modules/store/data";
-import { availabilityLabel } from "@/modules/store/domain";
+import { availabilityLabel, discountBadge } from "@/modules/store/domain";
+import { Price } from "@/components/store/price";
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -108,7 +109,18 @@ async function Product({ params }: PageProps<"/p/[slug]">) {
             </p>
           )}
         </div>
-        <p className="text-2xl tabular-nums">{formatMoney(product.price)}</p>
+        <div className="space-y-1">
+          <p className="text-2xl">
+            <Price price={product.price} original={product.original_price} />
+          </p>
+          {product.promotion && (
+            <p className="text-sm text-muted-foreground">
+              <span className="mr-2 rounded-full bg-tinta px-2 py-0.5 text-xs text-marfim">{discountBadge(product.price, product.original_price)}</span>
+              {product.promotion.name}
+              {product.promotion.ends_at && ` · até ${new Date(product.promotion.ends_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}`}
+            </p>
+          )}
+        </div>
         <Badge tone={availability.tone}>{availability.text}</Badge>
         <AddToCart productId={product.id} available={product.available} enabled={settings?.enabled ?? false} />
         {product.description && <div className="whitespace-pre-line border-t border-border pt-5 text-sm leading-relaxed text-muted-foreground">{product.description}</div>}
